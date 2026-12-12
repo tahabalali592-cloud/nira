@@ -13,16 +13,24 @@ const navItems = [
   ["profile", "پروفایل", "◉"],
 ];
 const palettes = [
-  ["sage", "سبز آرام", "#829b87"],
-  ["lavender", "یاسی", "#9888b5"],
-  ["ocean", "اقیانوسی", "#668fa5"],
-  ["rose", "رز", "#bd8290"],
-  ["sand", "شنی", "#b39a75"],
-  ["olive", "زیتونی", "#89936b"],
-  ["sky", "آسمانی", "#78a5bd"],
-  ["peach", "هلویی", "#c58e76"],
-  ["mint", "نعنایی", "#72a99a"],
-  ["plum", "آلویی", "#967b9e"],
+  ["sage", "سبز آرام", "#829b87"], ["lavender", "یاسی", "#9888b5"],
+  ["ocean", "اقیانوسی", "#668fa5"], ["rose", "رز", "#bd8290"],
+  ["sand", "شنی", "#b39a75"], ["olive", "زیتونی", "#89936b"],
+  ["sky", "آسمانی", "#78a5bd"], ["peach", "هلویی", "#c58e76"],
+  ["mint", "نعنایی", "#72a99a"], ["plum", "آلویی", "#967b9e"],
+];
+const backgrounds = [
+  ["turquoise", "فیروزه‌ای", "#d9eeee"],
+  ["black", "مشکی", "#25272b"],
+  ["blue", "آبی", "#dce8f8"],
+  ["red", "قرمز", "#f4dddd"],
+  ["green", "سبز", "#deeddf"],
+  ["purple", "بنفش", "#e9e0f4"],
+  ["pink", "صورتی", "#f6e1e9"],
+  ["sand", "شنی", "#eee5d5"],
+  ["lilac", "یاسی", "#eee5f5"],
+  ["peach", "هلویی", "#f5e4d8"],
+  ["mint", "نعنایی", "#dcefe8"],
 ];
 const todayISO = () => {
   const d = new Date();
@@ -51,7 +59,17 @@ const addDays = (date, amount) => {
   d.setDate(d.getDate() + amount);
   return isoDate(d);
 };
+const jalaliToISO = (jy, jm, jd) => {
+  const start = new Date(jy + 621, 2, 19, 12);
+  const end = new Date(jy + 622, 3, 2, 12);
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    const p = jalaliParts(d);
+    if (p.year === jy && p.month === jm && p.day === jd) return isoDate(d);
+  }
+  return "";
+};
 const errorText = (error) => error?.message || "خطای نامشخص";
+
 function Panel({ title, children, action, className = "" }) {
   return <section className={`panel ${className}`}>
     <div className="panel-heading"><h3>{title}</h3>{action}</div>
@@ -64,6 +82,55 @@ function Field({ label, children }) {
 function Empty({ children = "هنوز اطلاعاتی ثبت نشده است." }) {
   return <div className="empty-state">{children}</div>;
 }
+
+/* انتخاب‌گر تاریخ شمسی */
+function JalaliDatePicker({ value, onChange, label = "انتخاب تاریخ" }) {
+  const [open, setOpen] = useState(false);
+  const initial = value ? new Date(`${value}T12:00:00`) : new Date();
+  const parts = jalaliParts(initial);
+  const [year, setYear] = useState(parts.year);
+  const [month, setMonth] = useState(parts.month);
+  const monthNames = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
+  const firstISO = jalaliToISO(year, month, 1);
+  const firstDate = firstISO ? new Date(`${firstISO}T12:00:00`) : new Date();
+  const offset = (firstDate.getDay() + 1) % 7;
+  const daysInMonth = month <= 6 ? 31 : month <= 11 ? 30 : (jalaliToISO(year, 12, 30) ? 30 : 29);
+  const weekdays = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
+  const changeMonth = (amount) => {
+    let m = month + amount, y = year;
+    if (m > 12) { m = 1; y++; }
+    if (m < 1) { m = 12; y--; }
+    setMonth(m); setYear(y);
+  };
+  return <div className="jalali-date-picker">
+    <button type="button" className="date-picker-trigger" onClick={() => setOpen(v => !v)}>
+      <span>{value ? jalali(value) : label}</span><span>▦</span>
+    </button>
+    {open && <div className="jalali-date-popup">
+      <div className="calendar-month-heading">
+        <button type="button" className="secondary-button" onClick={() => changeMonth(-1)}>ماه قبل</button>
+        <strong>{monthNames[month - 1]} {year.toLocaleString("fa-IR")}</strong>
+        <button type="button" className="secondary-button" onClick={() => changeMonth(1)}>ماه بعد</button>
+      </div>
+      <div className="calendar-grid">
+        {weekdays.map((d, i) => <div className="calendar-weekday" key={i}>{d}</div>)}
+        {Array.from({ length: offset }, (_, i) => <span key={`empty-${i}`} />)}
+        {Array.from({ length: daysInMonth }, (_, i) => {
+          const day = i + 1;
+          const iso = jalaliToISO(year, month, day);
+          return <button type="button" key={day} className={`calendar-day ${value === iso ? "selected" : ""} ${todayISO() === iso ? "today" : ""}`} onClick={() => { onChange(iso); setOpen(false); }}>
+            {day.toLocaleString("fa-IR")}
+          </button>;
+        })}
+      </div>
+      <div className="date-picker-footer">
+        <button type="button" className="secondary-button" onClick={() => { onChange(todayISO()); setOpen(false); }}>امروز</button>
+        <button type="button" className="secondary-button" onClick={() => setOpen(false)}>بستن</button>
+      </div>
+    </div>}
+  </div>;
+}
+
 function CycleChart({ info }) {
   if (!info) return <Empty>برای نمایش نمودار، ابتدا تاریخ شروع چرخه ثبت شود.</Empty>;
   const { length, period, day } = info;
@@ -80,40 +147,31 @@ function CycleChart({ info }) {
   ];
   const total = sections.reduce((s, x) => s + x.days, 0) || length;
   let cursor = 0;
-  const gradient = sections.map((s) => {
+  const gradient = sections.map(s => {
     const start = cursor / total * 100;
     cursor += s.days;
     return `${s.color} ${start}% ${cursor / total * 100}%`;
   }).join(", ");
-  const active = info.phase;
   return <div className="cycle-chart-wrap">
     <div className="cycle-donut" style={{ background: `conic-gradient(${gradient})` }}>
-      <div className="cycle-donut-center">
-        <strong>{day > length ? "—" : `روز ${day}`}</strong>
-        <span>{active}</span>
-      </div>
+      <div className="cycle-donut-center"><strong>{day > length ? "—" : `روز ${day}`}</strong><span>{info.phase}</span></div>
     </div>
-    <div className="cycle-legend">
-      {sections.map(s => <div className="cycle-legend-item" key={s.name}>
-        <span className="cycle-legend-dot" style={{ background: s.color }} />
-        <span>{s.name}</span>
-        <small>{s.days} روز</small>
-      </div>)}
-    </div>
+    <div className="cycle-legend">{sections.map(s => <div className="cycle-legend-item" key={s.name}><span className="cycle-legend-dot" style={{ background: s.color }} /><span>{s.name}</span><small>{s.days} روز</small></div>)}</div>
     <p className="muted">این نمودار برآوردی و صرفاً برای آگاهی است؛ زمان تخمک‌گذاری و علائم PMS در افراد و چرخه‌های مختلف تغییر می‌کنند.</p>
   </div>;
 }
-function CalendarView({ items, onDetails }) {
+
+function CalendarView({ items, onDetails, onAddEvent }) {
   const [monthOffset, setMonthOffset] = useState(0);
   const [selectedDate, setSelectedDate] = useState(todayISO());
+  const [showAdd, setShowAdd] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
   const today = new Date(`${todayISO()}T12:00:00`);
   const monthAnchor = new Date(today);
   monthAnchor.setDate(1);
   monthAnchor.setMonth(monthAnchor.getMonth() + monthOffset);
   const currentParts = jalaliParts(monthAnchor);
-  const monthTitle = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-    month: "long", year: "numeric",
-  }).format(monthAnchor);
+  const monthTitle = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { month: "long", year: "numeric" }).format(monthAnchor);
   const firstDay = new Date(monthAnchor);
   let guard = 0;
   while (jalaliParts(firstDay).day !== 1 && guard++ < 35) firstDay.setDate(firstDay.getDate() - 1);
@@ -121,19 +179,19 @@ function CalendarView({ items, onDetails }) {
   const cursor = new Date(firstDay);
   for (let i = 0; i < 42; i++) {
     const p = jalaliParts(cursor);
-    if (p.year !== currentParts.year || p.month !== currentParts.month) {
-      if (i > 6 && cells.length >= 35) break;
-    }
-    cells.push({
-      iso: isoDate(cursor),
-      day: p.day,
-      inMonth: p.year === currentParts.year && p.month === currentParts.month,
-    });
+    cells.push({ iso: isoDate(cursor), day: p.day, inMonth: p.year === currentParts.year && p.month === currentParts.month });
     cursor.setDate(cursor.getDate() + 1);
     if (i >= 27 && jalaliParts(cursor).month !== currentParts.month) break;
   }
   const selectedItems = items.filter(x => x.date === selectedDate);
   const weekdays = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
+  const submitEvent = (e) => {
+    e.preventDefault();
+    if (!newTitle.trim()) return;
+    onAddEvent(selectedDate, newTitle.trim());
+    setNewTitle("");
+    setShowAdd(false);
+  };
   return <div className="jalali-calendar">
     <div className="calendar-month-heading">
       <button className="secondary-button" onClick={() => setMonthOffset(x => x - 1)}>ماه قبل</button>
@@ -144,23 +202,30 @@ function CalendarView({ items, onDetails }) {
       {weekdays.map((d, i) => <div className="calendar-weekday" key={i}>{d}</div>)}
       {cells.map(cell => {
         const dayItems = items.filter(x => x.date === cell.iso);
-        return <button key={cell.iso} className={`calendar-day ${!cell.inMonth ? "outside" : ""} ${cell.iso === todayISO() ? "today" : ""} ${cell.iso === selectedDate ? "selected" : ""}`} onClick={() => setSelectedDate(cell.iso)}>
+        return <button type="button" key={cell.iso} className={`calendar-day ${!cell.inMonth ? "outside" : ""} ${cell.iso === todayISO() ? "today" : ""} ${cell.iso === selectedDate ? "selected" : ""}`} onClick={() => { setSelectedDate(cell.iso); setShowAdd(false); }}>
           <span>{cell.day.toLocaleString("fa-IR")}</span>
           {dayItems.length > 0 && <i />}
           {dayItems.length > 1 && <small>{dayItems.length.toLocaleString("fa-IR")}</small>}
         </button>;
       })}
     </div>
-    <div className="calendar-selected-heading">
-      <strong>{jalali(selectedDate)}</strong>
-      <span>{selectedItems.length.toLocaleString("fa-IR")} مورد</span>
-    </div>
+    <div className="calendar-selected-heading"><strong>{jalali(selectedDate)}</strong><span>{selectedItems.length.toLocaleString("fa-IR")} مورد</span></div>
     {selectedItems.length ? selectedItems.map((item, i) => <div className="calendar-row" key={`${item.type}-${item.id || item.title}-${i}`}>
       <div><strong>{item.title}</strong><small>{item.type}</small></div>
       <button className="secondary-button" onClick={() => onDetails(item)}>بیشتر...</button>
     </div>) : <Empty>برای این روز موردی ثبت نشده است.</Empty>}
+    <div className="calendar-add-event">
+      {!showAdd ? <button type="button" className="primary-button" onClick={() => setShowAdd(true)}>＋ ثبت رویداد جدید</button> :
+        <form className="form-grid" onSubmit={submitEvent}>
+          <Field label="عنوان رویداد"><input autoFocus value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="عنوان رویداد جدید" required /></Field>
+          <Field label="تاریخ رویداد"><JalaliDatePicker value={selectedDate} onChange={setSelectedDate} /></Field>
+          <button className="primary-button" type="submit">ثبت رویداد</button>
+          <button className="secondary-button" type="button" onClick={() => setShowAdd(false)}>انصراف</button>
+        </form>}
+    </div>
   </div>;
 }
+
 export default function App() {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -170,6 +235,7 @@ export default function App() {
   const [page, setPage] = useState("overview");
   const [dark, setDark] = useState(localStorage.getItem("nira-dark") === "true");
   const [palette, setPalette] = useState(localStorage.getItem("nira-palette") || "sage");
+  const [background, setBackground] = useState(localStorage.getItem("nira-background") || "turquoise");
   const [glass, setGlass] = useState(Number(localStorage.getItem("nira-glass") ?? 35));
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -215,8 +281,8 @@ export default function App() {
   const [selectedDetail, setSelectedDetail] = useState(null);
   const currentUserId = session?.user?.id;
 
-  const say = (message) => { setNotice(message); setError(""); };
-  const fail = (message) => { setError(message); setNotice(""); };
+  const say = message => { setNotice(message); setError(""); };
+  const fail = message => { setError(message); setNotice(""); };
 
   const tableLoaders = useMemo(() => ({
     projects: async () => {
@@ -276,7 +342,7 @@ export default function App() {
     },
   }), [cycleUserId]);
 
-  const loadData = useCallback(async (uid) => {
+  const loadData = useCallback(async uid => {
     if (!uid) return;
     setLoading(true);
     setError("");
@@ -298,17 +364,11 @@ export default function App() {
           setDisplayName(own?.display_name || "");
         }
       }
-      const loaders = [
-        tableLoaders.projects(),
-        tableLoaders.events(),
-        tableLoaders.sessions(),
-        tableLoaders.plans(),
-        tableLoaders.planItems(),
-        tableLoaders.progress(),
-        tableLoaders.health(),
-        tableLoaders.daily(),
-      ];
-      await Promise.all(loaders);
+      await Promise.all([
+        tableLoaders.projects(), tableLoaders.events(), tableLoaders.sessions(),
+        tableLoaders.plans(), tableLoaders.planItems(), tableLoaders.progress(),
+        tableLoaders.health(), tableLoaders.daily(),
+      ]);
     } catch (e) {
       fail(errorText(e));
     } finally {
@@ -326,16 +386,10 @@ export default function App() {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next);
       if (!next) {
-        setUser(null);
-        setProfile(null);
-        setMembers([]);
-        setLoading(false);
+        setUser(null); setProfile(null); setMembers([]); setLoading(false);
       }
     });
-    return () => {
-      alive = false;
-      listener.subscription.unsubscribe();
-    };
+    return () => { alive = false; listener.subscription.unsubscribe(); };
   }, []);
 
   useEffect(() => {
@@ -348,8 +402,9 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem("nira-dark", String(dark));
     localStorage.setItem("nira-palette", palette);
+    localStorage.setItem("nira-background", background);
     localStorage.setItem("nira-glass", String(glass));
-  }, [dark, palette, glass]);
+  }, [dark, palette, background, glass]);
 
   useEffect(() => {
     const clock = setInterval(() => setCurrentTime(new Date()), 1000);
@@ -366,18 +421,13 @@ export default function App() {
     if (cycleUserId) tableLoaders.cycle().catch(e => fail(errorText(e)));
   }, [cycleUserId, tableLoaders]);
 
-  const refresh = async (keys = []) => {
+  const refresh = async keys => {
     try {
       await Promise.all([...new Set(keys)].map(key => tableLoaders[key]?.()));
-    } catch (e) {
-      fail(errorText(e));
-    }
+    } catch (e) { fail(errorText(e)); }
   };
-
   const run = async (operation, successMessage, keys = []) => {
-    setBusy(true);
-    setError("");
-    setNotice("");
+    setBusy(true); setError(""); setNotice("");
     try {
       const result = await operation();
       if (result?.error) throw result.error;
@@ -387,32 +437,25 @@ export default function App() {
     } catch (e) {
       fail(errorText(e));
       return false;
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   };
 
-  const login = async (e) => {
-    e.preventDefault();
-    setBusy(true);
-    fail("");
+  const login = async e => {
+    e.preventDefault(); setBusy(true); fail("");
     const { error: loginError } = await supabase.auth.signInWithPassword({ email, password });
     if (loginError) fail(errorText(loginError));
     setBusy(false);
   };
-
   const logout = async () => {
     await supabase.auth.signOut();
-    setPage("overview");
-    setMobileMenuOpen(false);
+    setPage("overview"); setMobileMenuOpen(false);
   };
-
   const saveProfile = () => run(
     () => supabase.from("profiles").upsert({ id: currentUserId, display_name: displayName.trim() }, { onConflict: "id" }),
     "پروفایل ذخیره شد.", []
   ).then(ok => { if (ok) setProfile(p => ({ ...p, display_name: displayName.trim() })); });
 
-  const addProject = (e) => {
+  const addProject = e => {
     e.preventDefault();
     if (!projectTitle.trim()) return;
     run(() => supabase.from("projects").insert({
@@ -422,19 +465,19 @@ export default function App() {
       if (ok) { setProjectTitle(""); setProjectDescription(""); }
     });
   };
-  const editProject = async (item) => {
+  const editProject = async item => {
     const title = window.prompt("عنوان جدید پروژه:", item.title);
     if (title === null || !title.trim()) return;
     const description = window.prompt("توضیحات پروژه:", item.description || "");
     if (description === null) return;
     await run(() => supabase.from("projects").update({ title: title.trim(), description }).eq("id", item.id), "پروژه ویرایش شد.", ["projects"]);
   };
-  const deleteProject = (item) => {
+  const deleteProject = item => {
     if (!window.confirm(`پروژه «${item.title}» حذف شود؟`)) return;
     run(() => supabase.from("projects").delete().eq("id", item.id), "پروژه حذف شد.", ["projects"]);
   };
 
-  const addEvent = (e) => {
+  const addEvent = e => {
     e.preventDefault();
     if (!eventTitle.trim()) return;
     run(() => supabase.from("calendar_events").insert({
@@ -442,8 +485,12 @@ export default function App() {
       event_date: eventDate, source_type: "manual",
     }), "رویداد به تقویم اضافه شد.", ["events"]).then(ok => { if (ok) setEventTitle(""); });
   };
+  const addCalendarEvent = (date, title) => run(() => supabase.from("calendar_events").insert({
+    workspace_id: WORKSPACE_ID, user_id: currentUserId, title,
+    event_date: date, source_type: "manual",
+  }), "رویداد به تقویم اضافه شد.", ["events"]);
 
-  const addStudySession = (e) => {
+  const addStudySession = e => {
     e.preventDefault();
     if (!studyTitle.trim() || Number(studyMinutes) <= 0) return;
     const minutes = timerSeconds > 0 ? Math.max(1, Math.round(timerSeconds / 60)) : Number(studyMinutes);
@@ -454,7 +501,7 @@ export default function App() {
       if (ok) { setStudyTitle(""); setTimerSeconds(0); setTimerRunning(false); }
     });
   };
-  const editSession = async (item) => {
+  const editSession = async item => {
     const title = window.prompt("عنوان درس:", item.subject_title || "");
     if (title === null || !title.trim()) return;
     const minutes = window.prompt("مدت مطالعه به دقیقه:", String(item.duration_minutes));
@@ -463,32 +510,28 @@ export default function App() {
       subject_title: title.trim(), duration_minutes: Number(minutes),
     }).eq("id", item.id).eq("user_id", currentUserId), "جلسه مطالعه ویرایش شد.", ["sessions"]);
   };
-  const deleteSession = (item) => {
+  const deleteSession = item => {
     if (!window.confirm("این جلسه مطالعه حذف شود؟")) return;
     run(() => supabase.from("study_sessions").delete().eq("id", item.id).eq("user_id", currentUserId), "جلسه حذف شد.", ["sessions"]);
   };
 
-  const createPlan = async (e) => {
+  const createPlan = async e => {
     e.preventDefault();
     if (!isAdmin || !planTitle.trim()) return;
     const result = await supabase.from("study_plans").insert({
       workspace_id: WORKSPACE_ID, created_by: currentUserId, plan_date: planDate, title: planTitle.trim(),
     });
     if (result.error) return fail(errorText(result.error));
-    setPlanTitle("");
-    say("برنامه روزانه ساخته شد.");
-    await refresh(["plans"]);
+    setPlanTitle(""); say("برنامه روزانه ساخته شد."); await refresh(["plans"]);
   };
-  const addPlanItem = async (planId) => {
+  const addPlanItem = async planId => {
     if (!isAdmin || !planItemTitle.trim()) return;
     const result = await supabase.from("study_plan_items").insert({
       plan_id: planId, workspace_id: WORKSPACE_ID, title: planItemTitle.trim(),
       subject_title: planItemTitle.trim(), sort_order: planItems.filter(i => i.plan_id === planId).length,
     });
     if (result.error) return fail(errorText(result.error));
-    setPlanItemTitle("");
-    say("مورد به برنامه اضافه شد.");
-    await refresh(["planItems"]);
+    setPlanItemTitle(""); say("مورد به برنامه اضافه شد."); await refresh(["planItems"]);
   };
   const togglePlanProgress = async (itemId, checked) => {
     const existing = progress.find(p => p.item_id === itemId && p.user_id === currentUserId);
@@ -502,17 +545,17 @@ export default function App() {
     if (result.error) { setProgress(previous); return fail(errorText(result.error)); }
     await refresh(["progress"]);
   };
-  const editPlanItem = async (item) => {
+  const editPlanItem = async item => {
     if (!isAdmin) return;
     const title = window.prompt("عنوان جدید:", item.title);
     if (title === null || !title.trim()) return;
     await run(() => supabase.from("study_plan_items").update({ title: title.trim(), subject_title: title.trim() }).eq("id", item.id), "برنامه ویرایش شد.", ["planItems"]);
   };
-  const deletePlanItem = (item) => {
+  const deletePlanItem = item => {
     if (!isAdmin || !window.confirm("این مورد از برنامه حذف شود؟")) return;
     run(() => supabase.from("study_plan_items").delete().eq("id", item.id), "مورد حذف شد.", ["planItems", "progress"]);
   };
-  const deletePlan = (plan) => {
+  const deletePlan = plan => {
     if (!isAdmin || !window.confirm("کل برنامه این روز حذف شود؟")) return;
     run(async () => {
       for (const item of planItems.filter(i => i.plan_id === plan.id)) {
@@ -523,7 +566,7 @@ export default function App() {
     }, "برنامه حذف شد.", ["plans", "planItems", "progress"]);
   };
 
-  const saveHealth = (e) => {
+  const saveHealth = e => {
     e.preventDefault();
     if (!healthTitle.trim()) return;
     run(() => supabase.from("health_records").insert({
@@ -532,7 +575,7 @@ export default function App() {
       if (ok) { setHealthTitle(""); setHealthDescription(""); }
     });
   };
-  const editHealth = async (item) => {
+  const editHealth = async item => {
     if (item.user_id !== currentUserId) return;
     const title = window.prompt("عنوان:", item.title);
     if (title === null || !title.trim()) return;
@@ -540,20 +583,19 @@ export default function App() {
     if (description === null) return;
     await run(() => supabase.from("health_records").update({ title: title.trim(), description }).eq("id", item.id).eq("user_id", currentUserId), "اطلاعات سلامت ویرایش شد.", ["health"]);
   };
-  const deleteHealth = (item) => {
+  const deleteHealth = item => {
     if (item.user_id !== currentUserId || !window.confirm("این مورد حذف شود؟")) return;
     run(() => supabase.from("health_records").delete().eq("id", item.id).eq("user_id", currentUserId), "اطلاعات حذف شد.", ["health"]);
   };
 
-  const saveMentalStatus = async (e) => {
+  const saveMentalStatus = async e => {
     e.preventDefault();
     const existing = dailyStatuses.find(s => s.user_id === currentUserId && s.status_date === todayISO());
     const result = existing
       ? await supabase.from("daily_status").update({ status: mentalStatus, description: mentalDescription }).eq("id", existing.id).eq("user_id", currentUserId)
       : await supabase.from("daily_status").insert({ user_id: currentUserId, status: mentalStatus, description: mentalDescription, status_date: todayISO() });
     if (result.error) return fail(errorText(result.error));
-    say("وضعیت روحی امروز ثبت شد.");
-    await refresh(["daily"]);
+    say("وضعیت روحی امروز ثبت شد."); await refresh(["daily"]);
   };
 
   const saveCycleSettings = async () => {
@@ -567,17 +609,16 @@ export default function App() {
       ? await supabase.from("cycle_settings").update(values).eq("id", cycleSettings.id).eq("user_id", currentUserId)
       : await supabase.from("cycle_settings").insert(values);
     if (result.error) return fail(errorText(result.error));
-    say("تنظیمات چرخه ذخیره شد.");
-    await refresh(["cycle"]);
+    say("تنظیمات چرخه ذخیره شد."); await refresh(["cycle"]);
   };
-  const addCycleRecord = (e) => {
+  const addCycleRecord = e => {
     e.preventDefault();
     if (currentUserId !== cycleUserId) return;
     run(() => supabase.from("cycle_records").insert({
       workspace_id: WORKSPACE_ID, user_id: currentUserId, start_date: cycleStart,
     }), "تاریخ شروع قاعدگی ثبت شد.", ["cycle"]);
   };
-  const deleteCycleRecord = (item) => {
+  const deleteCycleRecord = item => {
     if (currentUserId !== cycleUserId || !window.confirm("این تاریخ حذف شود؟")) return;
     run(() => supabase.from("cycle_records").delete().eq("id", item.id).eq("user_id", currentUserId), "تاریخ حذف شد.", ["cycle"]);
   };
@@ -611,10 +652,13 @@ export default function App() {
   const clockTime = new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(currentTime);
 
   const calendarItems = useMemo(() => [
-    ...events.map(e => ({ id: e.id, date: e.event_date, title: e.title, type: "رویداد", description: e.description || "رویداد ثبت‌شده در تقویم" })),
-    ...projects.filter(p => p.project_date).map(p => ({ id: p.id, date: p.project_date, title: p.title, type: "پروژه", description: p.description || "پروژه ثبت‌شده در NIRA" })),
-    ...plans.map(p => ({ id: p.id, date: p.plan_date, title: p.title, type: "برنامه مطالعه", description: "برنامه مطالعاتی مشترک" })),
+    ...events.map(e => ({ id: e.id, date: e.event_date, title: e.title, type: "رویداد", description: e.description || "رویداد ثبت‌شده در تقویم", source: e })),
+    ...projects.filter(p => p.project_date).map(p => ({ id: p.id, date: p.project_date, title: p.title, type: "پروژه", description: p.description || "پروژه ثبت‌شده در NIRA", source: p })),
+    ...plans.map(p => ({ id: p.id, date: p.plan_date, title: p.title, type: "برنامه مطالعه", description: "برنامه مطالعاتی مشترک", source: p })),
   ].sort((a, b) => String(a.date).localeCompare(String(b.date))), [events, projects, plans]);
+
+  const selectedPlan = selectedDetail?.type === "برنامه مطالعه" ? plans.find(p => p.id === selectedDetail.id) : null;
+  const selectedPlanItems = selectedPlan ? planItems.filter(i => i.plan_id === selectedPlan.id) : [];
 
   if (!session) {
     return <main className="login-page">
@@ -630,10 +674,28 @@ export default function App() {
     </main>;
   }
 
-  return <div className={`app ${dark ? "dark" : ""} palette-${palette}`} dir="rtl" style={{ "--glass-strength": glass / 100, colorScheme: dark ? "dark" : "light" }}>
+  const bgColor = backgrounds.find(x => x[0] === background)?.[2] || "#d9eeee";
+
+  return <div className={`app ${dark ? "dark" : ""} palette-${palette}`} dir="rtl" style={{ "--glass-strength": glass / 100, "--page": dark ? "#202328" : bgColor, colorScheme: dark ? "dark" : "light" }}>
     <style>{`
       .menu-toggle{display:none;width:42px;height:42px;flex-shrink:0;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:13px;background:var(--surface-soft);color:var(--text);font-size:22px}
       .mobile-menu-backdrop{display:none}
+      .jalali-date-picker{position:relative;width:100%}
+      .date-picker-trigger{width:100%;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 13px;border:1px solid var(--border);border-radius:12px;background:var(--surface-soft);color:var(--text);font:inherit;text-align:right;cursor:pointer}
+      .jalali-date-popup{position:absolute;z-index:80;top:calc(100% + 8px);right:0;width:min(330px,90vw);padding:14px;border:1px solid var(--border);border-radius:18px;background:var(--surface);box-shadow:0 15px 45px rgba(0,0,0,.18)}
+      .jalali-date-popup .calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:12px}
+      .jalali-date-popup .calendar-day{min-height:37px;padding:4px;border:1px solid transparent;border-radius:10px;background:var(--surface-soft);color:var(--text);cursor:pointer}
+      .jalali-date-popup .calendar-day.selected{background:var(--accent);color:white}
+      .jalali-date-popup .calendar-day.today{border-color:var(--accent)}
+      .date-picker-footer{display:flex;justify-content:space-between;margin-top:12px}
+      .calendar-add-event{margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+      .background-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:10px}
+      .background-options button{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface-soft);color:var(--text);cursor:pointer}
+      .background-options button.selected{outline:2px solid var(--accent);border-color:var(--accent)}
+      .background-options button span{width:22px;height:22px;flex-shrink:0;border-radius:50%;border:1px solid rgba(0,0,0,.12)}
+      .detail-plan-items{margin:14px 0;padding:12px;border-radius:12px;background:var(--surface-soft)}
+      .detail-plan-items .plan-item{padding:9px 0;border-bottom:1px solid var(--border)}
+      .detail-plan-items .plan-item:last-child{border-bottom:0}
       @media(max-width:760px){
         .topbar{justify-content:flex-start;gap:12px}
         .topbar>div{flex:1;min-width:0}
@@ -646,13 +708,8 @@ export default function App() {
     `}</style>
     {mobileMenuOpen && <button className="mobile-menu-backdrop" aria-label="بستن منو" onClick={() => setMobileMenuOpen(false)} />}
     <aside className={`sidebar ${mobileMenuOpen ? "sidebar-open" : ""}`}>
-      <div className="brand">
-        <div className="brand-mark"><span>ن</span></div>
-        <div><h2>NIRA</h2><span>فضای مشترک شما</span></div>
-      </div>
-      <nav>{navItems.map(([id, label, icon]) => <button key={id} className={page === id ? "active" : ""} onClick={() => { setPage(id); setMobileMenuOpen(false); }}>
-        <span>{icon}</span>{label}
-      </button>)}</nav>
+      <div className="brand"><div className="brand-mark"><span>ن</span></div><div><h2>NIRA</h2><span>فضای مشترک شما</span></div></div>
+      <nav>{navItems.map(([id, label, icon]) => <button key={id} className={page === id ? "active" : ""} onClick={() => { setPage(id); setMobileMenuOpen(false); }}><span>{icon}</span>{label}</button>)}</nav>
       <button className="logout-button" onClick={logout}>خروج از حساب</button>
     </aside>
     <main className="main">
@@ -674,9 +731,7 @@ export default function App() {
             <div className="stat-card"><strong>{Math.floor(totalStudyMinutes / 60)}:{String(totalStudyMinutes % 60).padStart(2, "0")}</strong><span>ساعت مطالعه من</span></div>
             <div className="stat-card"><strong>{events.length}</strong><span>رویدادهای ثبت‌شده</span></div>
           </div>
-          <Panel title="تقویم من">
-            <CalendarView items={calendarItems} onDetails={setSelectedDetail} />
-          </Panel>
+          <Panel title="تقویم من"><CalendarView items={calendarItems} onDetails={setSelectedDetail} onAddEvent={addCalendarEvent} /></Panel>
           <Panel title="برنامه مطالعاتی امروز">
             {plans.filter(p => p.plan_date === todayISO()).map(p => <div key={p.id} className="plan-block">
               <strong>{p.title}</strong>
@@ -688,16 +743,14 @@ export default function App() {
             </div>)}
             {!plans.some(p => p.plan_date === todayISO()) && <Empty>برای امروز برنامه‌ای ثبت نشده است.</Empty>}
           </Panel>
-          {cycleUserId && <Panel title="چرخه پریود"><CycleChart info={cycleInfo} />
-            {cycleInfo && <div className="cycle-summary"><strong>{cycleInfo.phase}</strong><p>روز {cycleInfo.day} چرخه</p><small>شروع احتمالی دوره بعد: {jalali(cycleInfo.nextDate)}</small></div>}
-          </Panel>}
+          {cycleUserId && <Panel title="چرخه پریود"><CycleChart info={cycleInfo} />{cycleInfo && <div className="cycle-summary"><strong>{cycleInfo.phase}</strong><p>روز {cycleInfo.day} چرخه</p><small>شروع احتمالی دوره بعد: {jalali(cycleInfo.nextDate)}</small></div>}</Panel>}
         </>}
 
         {!loading && page === "projects" && <>
           <Panel title="افزودن پروژه">
             <form onSubmit={addProject} className="form-grid">
               <Field label="عنوان پروژه"><input value={projectTitle} onChange={e => setProjectTitle(e.target.value)} required /></Field>
-              <Field label="تاریخ"><input type="date" value={projectDate} onChange={e => setProjectDate(e.target.value)} /></Field>
+              <Field label="تاریخ"><JalaliDatePicker value={projectDate} onChange={setProjectDate} /></Field>
               <Field label="توضیحات"><textarea value={projectDescription} onChange={e => setProjectDescription(e.target.value)} /></Field>
               <button className="primary-button" disabled={busy}>ثبت پروژه</button>
             </form>
@@ -705,7 +758,7 @@ export default function App() {
           <Panel title="پروژه‌ها">
             {projects.length ? projects.map(p => <article className="list-card" key={p.id}>
               <div><strong>{p.title}</strong><p>{p.description}</p><small>{jalali(p.project_date)}</small></div>
-              <div className="item-actions"><button onClick={() => editProject(p)}>ویرایش</button><button onClick={() => deleteProject(p)}>حذف</button></div>
+              <div className="item-actions"><button onClick={() => setSelectedDetail({ id: p.id, title: p.title, type: "پروژه", date: p.project_date, description: p.description, source: p })}>جزئیات</button><button onClick={() => editProject(p)}>ویرایش</button><button onClick={() => deleteProject(p)}>حذف</button></div>
             </article>) : <Empty />}
           </Panel>
         </>}
@@ -714,11 +767,11 @@ export default function App() {
           <Panel title="افزودن رویداد">
             <form onSubmit={addEvent} className="form-grid">
               <Field label="عنوان رویداد"><input value={eventTitle} onChange={e => setEventTitle(e.target.value)} required /></Field>
-              <Field label="تاریخ"><input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} /><small className="date-hint">تاریخ انتخاب‌شده: {jalali(eventDate)}</small></Field>
+              <Field label="تاریخ"><JalaliDatePicker value={eventDate} onChange={setEventDate} /></Field>
               <button className="primary-button" disabled={busy}>ثبت رویداد</button>
             </form>
           </Panel>
-          <Panel title="تقویم شمسی"><CalendarView items={calendarItems} onDetails={setSelectedDetail} /></Panel>
+          <Panel title="تقویم شمسی"><CalendarView items={calendarItems} onDetails={setSelectedDetail} onAddEvent={addCalendarEvent} /></Panel>
           <Panel title="همه رویدادها و برنامه‌ها">
             {calendarItems.length ? calendarItems.map((item, i) => <div className="calendar-row" key={`${item.type}-${item.id}-${i}`}>
               <div><strong>{item.title}</strong><small>{item.type}</small></div>
@@ -741,7 +794,7 @@ export default function App() {
             </div>
             <form onSubmit={addStudySession} className="form-grid">
               <Field label="عنوان درس"><input value={studyTitle} onChange={e => setStudyTitle(e.target.value)} placeholder="مثلاً زیست‌شناسی" required /></Field>
-              <Field label="تاریخ مطالعه"><input type="date" value={studyDate} onChange={e => setStudyDate(e.target.value)} /></Field>
+              <Field label="تاریخ مطالعه"><JalaliDatePicker value={studyDate} onChange={setStudyDate} /></Field>
               <Field label="مدت (دقیقه) در صورت استفاده نکردن از تایمر"><input type="number" min="1" value={studyMinutes} onChange={e => setStudyMinutes(e.target.value)} /></Field>
               <Field label="نوع بخش"><select value={partType} onChange={e => setPartType(e.target.value)}><option value="focus">مطالعه</option><option value="break">استراحت</option><option value="review">مرور</option></select></Field>
               <button className="primary-button" disabled={busy}>ثبت جلسه مطالعه</button>
@@ -750,11 +803,11 @@ export default function App() {
           <Panel title="برنامه روزانه مشترک">
             {isAdmin && <form onSubmit={createPlan} className="form-grid">
               <Field label="عنوان برنامه"><input value={planTitle} onChange={e => setPlanTitle(e.target.value)} required /></Field>
-              <Field label="تاریخ برنامه"><input type="date" value={planDate} onChange={e => setPlanDate(e.target.value)} /></Field>
+              <Field label="تاریخ برنامه"><JalaliDatePicker value={planDate} onChange={setPlanDate} /></Field>
               <button className="primary-button">ساخت برنامه</button>
             </form>}
             {plans.map(plan => <div className="plan-block" key={plan.id}>
-              <div className="plan-heading"><div><strong>{plan.title}</strong><small>{jalali(plan.plan_date)}</small></div>{isAdmin && <button onClick={() => deletePlan(plan)}>حذف برنامه</button>}</div>
+              <div className="plan-heading"><div><strong>{plan.title}</strong><small>{jalali(plan.plan_date)}</small></div><div className="item-actions"><button onClick={() => setSelectedDetail({ id: plan.id, title: plan.title, type: "برنامه مطالعه", date: plan.plan_date })}>جزئیات</button>{isAdmin && <button onClick={() => deletePlan(plan)}>حذف برنامه</button>}</div></div>
               {planItems.filter(i => i.plan_id === plan.id).map(item => {
                 const mine = progress.find(p => p.item_id === item.id && p.user_id === currentUserId);
                 const other = progress.find(p => p.item_id === item.id && p.user_id !== currentUserId);
@@ -801,15 +854,13 @@ export default function App() {
             {!healthRecords.length && <Empty />}
           </Panel>
           <Panel title="وضعیت روحی هر دو نفر">
-            {dailyStatuses.slice(0, 20).map(item => <div className="list-card" key={item.id}>
-              <div><strong>{item.user_id === currentUserId ? "من" : "نفر دیگر"}: {item.status}</strong><p>{item.description}</p></div><small>{jalali(item.status_date)}</small>
-            </div>)}
+            {dailyStatuses.slice(0, 20).map(item => <div className="list-card" key={item.id}><div><strong>{item.user_id === currentUserId ? "من" : "نفر دیگر"}: {item.status}</strong><p>{item.description}</p></div><small>{jalali(item.status_date)}</small></div>)}
             {!dailyStatuses.length && <Empty />}
           </Panel>
           {currentUserId === cycleUserId && <Panel title="مدیریت چرخه قاعدگی">
             <p className="muted">این اطلاعات فقط توسط صاحب چرخه قابل ثبت و ویرایش است.</p>
             <form onSubmit={addCycleRecord} className="form-grid">
-              <Field label="تاریخ شروع قاعدگی"><input type="date" value={cycleStart} onChange={e => setCycleStart(e.target.value)} required /></Field>
+              <Field label="تاریخ شروع قاعدگی"><JalaliDatePicker value={cycleStart} onChange={setCycleStart} /></Field>
               <button className="primary-button">ثبت تاریخ شروع</button>
             </form>
             <div className="form-grid">
@@ -837,6 +888,10 @@ export default function App() {
           <Panel title="انتخاب رنگ‌بندی">
             <div className="palette-grid">{palettes.map(([id, name, color]) => <button key={id} className={palette === id ? "selected" : ""} onClick={() => setPalette(id)}><span style={{ background: color }} />{name}</button>)}</div>
           </Panel>
+          <Panel title="رنگ پس‌زمینه">
+            <p className="muted">این انتخاب مستقل از رنگ‌بندی اصلی سایت است و فقط رنگ پس‌زمینه را تغییر می‌دهد.</p>
+            <div className="background-options">{backgrounds.map(([id, name, color]) => <button key={id} className={background === id ? "selected" : ""} onClick={() => setBackground(id)}><span style={{ background: color }} />{name}</button>)}</div>
+          </Panel>
           <Panel title="شدت افکت Liquid Glass">
             <div className="glass-control">
               <div className="glass-control-heading"><strong>میزان شیشه‌ای بودن رابط</strong><strong>{glass.toLocaleString("fa-IR")}٪</strong></div>
@@ -845,9 +900,7 @@ export default function App() {
               <p className="muted">با افزایش این مقدار، شفافیت و محوشدگی پنل‌ها بیشتر می‌شود. این تنظیم روی همین مرورگر ذخیره می‌شود.</p>
             </div>
           </Panel>
-          <Panel title="تنظیمات نمایش">
-            <button className="secondary-button" onClick={() => setDark(v => !v)}>{dark ? "فعال‌کردن تم روشن" : "فعال‌کردن تم تاریک"}</button>
-          </Panel>
+          <Panel title="تنظیمات نمایش"><button className="secondary-button" onClick={() => setDark(v => !v)}>{dark ? "فعال‌کردن تم روشن" : "فعال‌کردن تم تاریک"}</button></Panel>
           <button className="logout-button" onClick={logout}>خروج از حساب کاربری</button>
         </>}
       </div>
@@ -855,10 +908,28 @@ export default function App() {
 
     {selectedDetail && <div className="detail-backdrop" onClick={() => setSelectedDetail(null)}>
       <section className="detail-modal" onClick={e => e.stopPropagation()}>
-        <div className="panel-heading"><h3>جزئیات مورد</h3><button onClick={() => setSelectedDetail(null)}>✕</button></div>
+        <div className="panel-heading"><h3>جزئیات {selectedDetail.type}</h3><button onClick={() => setSelectedDetail(null)}>✕</button></div>
         <strong>{selectedDetail.title}</strong>
         <p>{selectedDetail.description || "توضیحات بیشتری برای این مورد ثبت نشده است."}</p>
         <small>{selectedDetail.type} · {jalali(selectedDetail.date)}</small>
+        {selectedDetail.type === "پروژه" && selectedDetail.source && <div className="detail-plan-items">
+          <p><strong>وضعیت:</strong> {selectedDetail.source.status || "ثبت نشده"}</p>
+          <p><strong>پیشرفت:</strong> {Number(selectedDetail.source.progress || 0).toLocaleString("fa-IR")}٪</p>
+          <p><strong>تاریخ:</strong> {jalali(selectedDetail.source.project_date)}</p>
+          <p><strong>توضیحات:</strong> {selectedDetail.source.description || "بدون توضیحات"}</p>
+        </div>}
+        {selectedDetail.type === "برنامه مطالعه" && <div className="detail-plan-items">
+          <strong>موارد این برنامه</strong>
+          {selectedPlanItems.length ? selectedPlanItems.map(item => {
+            const mine = progress.find(p => p.item_id === item.id && p.user_id === currentUserId);
+            const other = progress.find(p => p.item_id === item.id && p.user_id !== currentUserId);
+            return <div className="plan-item" key={item.id}>
+              <strong>{item.title}</strong>
+              <small>وضعیت من: {mine?.completed ? "انجام شده" : "انجام نشده"} | نفر دوم: {other?.completed ? "انجام شده" : "انجام نشده"}</small>
+            </div>;
+          }) : <Empty>هنوز موردی به این برنامه اضافه نشده است.</Empty>}
+        </div>}
+        {selectedDetail.type === "رویداد" && selectedDetail.source?.description && <p>{selectedDetail.source.description}</p>}
         <button className="primary-button" onClick={() => setSelectedDetail(null)}>بستن</button>
       </section>
     </div>}
