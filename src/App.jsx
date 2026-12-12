@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import "./index.css";
+import { supabase } from "./lib/supabase";
 
 const navItems = [
   ["overview", "نمای کلی", "⌂"], ["projects", "پروژه‌ها", "▦"],
