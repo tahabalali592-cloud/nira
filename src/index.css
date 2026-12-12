@@ -155,3 +155,20 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none}
   .item-actions{width:100%}
   .login-card{padding:25px}
 }
+html{
+  min-width:320px;
+  min-height:100%;
+  scroll-behavior:smooth;
+}
+body{
+  min-width:320px;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+#root{
+  min-height:100vh;
+}
+::selection{
+  background:var(--accent-soft);
+  color:var(--accent-dark);
+}
