@@ -79,6 +79,7 @@ export default function App() {
   const [profile, setProfile] = useState(null);
   const [members, setMembers] = useState([]);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [memberDebug, setMemberDebug] = useState("در حال بررسی...");
   const [cycleUserId, setCycleUserId] = useState(null);
   const [projects, setProjects] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -129,20 +130,38 @@ export default function App() {
     if (!uid) return;
     setLoading(true);
     setError("");
+    setMemberDebug("در حال دریافت اطلاعات اعضا از Supabase...");
     try {
       const memberResult = await supabase
         .from("workspace_members")
         .select("workspace_id,user_id,role")
         .eq("workspace_id", WORKSPACE_ID);
-      if (memberResult.error) throw memberResult.error;
+      if (memberResult.error) {
+        setMemberDebug("خطای دریافت اعضا:\n" + memberResult.error.message);
+        throw memberResult.error;
+      }
       const memberRows = memberResult.data || [];
       setMembers(memberRows);
       const normalizedUid = String(uid).trim().toLowerCase();
       const myMembership = memberRows.find((m) =>
         String(m.user_id || "").trim().toLowerCase() === normalizedUid
       );
-      const admin = String(myMembership?.role || "").trim().toLowerCase() === "admin";
+      const normalizedRole = String(myMembership?.role || "").trim().toLowerCase();
+      const admin = normalizedRole === "admin";
       setIsAdmin(admin);
+      setMemberDebug(JSON.stringify({
+        تعداد_اعضا: memberRows.length,
+        شناسه_کاربر_فعلی: uid,
+        عضویت_پیداشده: myMembership || null,
+        نقش_دریافت_شده: myMembership?.role || "پیدا نشد",
+        نقش_پس_از_تبدیل: normalizedRole || "خالی",
+        ادمین_تشخیص_داده_شد: admin,
+        اعضا: memberRows.map((m) => ({
+          user_id: m.user_id,
+          role: m.role,
+          workspace_id: m.workspace_id
+        }))
+      }, null, 2));
       const otherMember = memberRows.find((m) => m.role !== "admin");
       setCycleUserId(otherMember?.user_id || null);
       const profileIds = memberRows.map((m) => m.user_id);
@@ -853,6 +872,7 @@ export default function App() {
               </Panel>
               <Panel title="برنامه روزانه مشترک">
                 <div className="empty-state">وضعیت دسترسی: {isAdmin ? "ادمین" : "عضو عادی"} | شناسه حساب: {currentUserId}</div>
+                <pre style={{direction:"ltr",textAlign:"left",whiteSpace:"pre-wrap",fontSize:"12px",padding:"12px",background:"#eee",color:"#222",borderRadius:"8px",overflowWrap:"anywhere"}}>{memberDebug}</pre>
                 {isAdmin && (
                   <form onSubmit={createPlan} className="form-grid">
                     <Field label="عنوان برنامه">
