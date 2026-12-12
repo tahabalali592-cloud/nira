@@ -1099,24 +1099,39 @@ align-items:flex-start;
 .timer-display{font-size:52px}
 .palette-grid{gap:7px}
 }
+
 @media(max-width:760px){
   .sidebar{
     display:flex!important;
     flex-direction:column!important;
     justify-content:flex-start!important;
     align-items:stretch!important;
+    height:100dvh!important;
+    max-height:100dvh!important;
+    overflow:hidden!important;
+    padding:24px 16px!important;
   }
-  .sidebar nav{
-    flex-direction:column!important;
-    flex:1;
-    overflow-y:auto;
-  }
-  .sidebar .logout-button{
-    position:static!important;
-    display:block;
-    width:100%;
-    margin-top:auto!important;
+  .sidebar .brand{
     flex-shrink:0;
   }
+  .sidebar nav{
+    display:flex!important;
+    flex-direction:column!important;
+    flex:1 1 auto!important;
+    min-height:0;
+    overflow-y:auto!important;
+    gap:7px;
+  }
+  .sidebar nav button{
+    flex-shrink:0;
+  }
+  .sidebar>.logout-button{
+    position:static!important;
+    display:block!important;
+    width:100%!important;
+    flex-shrink:0!important;
+    margin-top:auto!important;
+  }
+}
 
 
