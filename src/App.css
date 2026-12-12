@@ -1099,3 +1099,23 @@ align-items:flex-start;
 .timer-display{font-size:52px}
 .palette-grid{gap:7px}
 }
+@media(max-width:760px){
+  .sidebar{
+    display:flex!important;
+    flex-direction:column!important;
+    justify-content:flex-start!important;
+    align-items:stretch!important;
+  }
+  .sidebar nav{
+    flex-direction:column!important;
+    flex:1;
+    overflow-y:auto;
+  }
+  .sidebar .logout-button{
+    position:static!important;
+    display:block;
+    width:100%;
+    margin-top:auto!important;
+    flex-shrink:0;
+  }
+
