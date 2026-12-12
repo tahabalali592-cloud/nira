@@ -1643,4 +1643,261 @@ align-items:flex-start;
   }
 }
 
+/* =========================================
+   NIRA — ADVANCED LIQUID GLASS
+   Realistic glass appearance and reflections
+========================================= */
+.app{
+  --glass-level:clamp(0, var(--glass-strength,.65), 1);
+  --glass-blur:calc(12px + var(--glass-level)*24px);
+  --glass-opacity:calc(76% - var(--glass-level)*24%);
+  --glass-border:rgba(255,255,255,.48);
+  --glass-highlight:rgba(255,255,255,.72);
+  --glass-shadow:0 12px 35px rgba(30,45,35,.09),inset 0 1px 1px rgba(255,255,255,.65);
+}
+.app.dark{
+  --glass-border:rgba(255,255,255,.13);
+  --glass-highlight:rgba(255,255,255,.19);
+  --glass-shadow:0 12px 35px rgba(0,0,0,.22),inset 0 1px 1px rgba(255,255,255,.12);
+}
+/* Main glass surfaces */
+.app .sidebar,
+.app .topbar,
+.app .panel,
+.app .stat-card,
+.app .clock-card,
+.app .timer-card,
+.app .login-card,
+.app .detail-modal,
+.app .welcome-panel,
+.app .cycle-summary,
+.app .plan-block{
+  position:relative;
+  isolation:isolate;
+  background:color-mix(in srgb,var(--surface) var(--glass-opacity),transparent);
+  backdrop-filter:blur(var(--glass-blur)) saturate(175%);
+  -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(175%);
+  border:1px solid var(--glass-border);
+  box-shadow:var(--glass-shadow);
+}
+/* Glass reflection layer */
+.app .panel::before,
+.app .stat-card::before,
+.app .clock-card::before,
+.app .timer-card::before,
+.app .login-card::before,
+.app .detail-modal::before,
+.app .welcome-panel::before,
+.app .cycle-summary::before,
+.app .plan-block::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  border-radius:inherit;
+  background:
+    linear-gradient(135deg,rgba(255,255,255,.24),transparent 35%),
+    linear-gradient(315deg,rgba(255,255,255,.08),transparent 42%);
+}
+/* Glass buttons — all buttons */
+.app button:not(.calendar-day){
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  border-color:rgba(255,255,255,.35);
+  backdrop-filter:blur(14px) saturate(180%);
+  -webkit-backdrop-filter:blur(14px) saturate(180%);
+  box-shadow:
+    inset 0 1px 1px rgba(255,255,255,.48),
+    inset 0 -1px 1px rgba(0,0,0,.045),
+    0 4px 12px rgba(30,45,35,.055);
+  transition:
+    transform .25s ease,
+    box-shadow .25s ease,
+    background .25s ease,
+    border-color .25s ease;
+}
+/* Refraction-like corner highlights */
+.app button:not(.calendar-day)::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  border-radius:inherit;
+  background:
+    radial-gradient(ellipse at 0% 0%,rgba(255,255,255,.72),transparent 34%),
+    radial-gradient(ellipse at 100% 100%,rgba(255,255,255,.28),transparent 30%),
+    linear-gradient(135deg,rgba(255,255,255,.18),transparent 45%);
+  opacity:.75;
+  transition:opacity .25s ease;
+}
+/* Curved glass edge */
+.app button:not(.calendar-day)::after{
+  content:"";
+  position:absolute;
+  inset:1px;
+  pointer-events:none;
+  border-radius:inherit;
+  border:1px solid rgba(255,255,255,.23);
+  box-shadow:
+    inset 0 0 8px rgba(255,255,255,.16),
+    inset 0 0 2px rgba(255,255,255,.5);
+  opacity:.8;
+}
+.app button:not(.calendar-day):hover{
+  transform:translateY(-2px);
+  box-shadow:
+    inset 0 1px 2px rgba(255,255,255,.65),
+    0 8px 22px rgba(30,45,35,.12);
+  border-color:rgba(255,255,255,.7);
+}
+.app button:not(.calendar-day):hover::before{
+  opacity:1;
+}
+.app button:not(.calendar-day):active{
+  transform:scale(.97);
+  box-shadow:inset 0 2px 7px rgba(0,0,0,.09);
+}
+/* Primary glass buttons */
+.app .primary-button,
+.app .timer-start,
+.app .inline-form button{
+  background:
+    linear-gradient(135deg,rgba(255,255,255,.24),transparent 55%),
+    linear-gradient(145deg,var(--accent),var(--accent-dark));
+  border:1px solid rgba(255,255,255,.42);
+  color:#fff;
+  box-shadow:
+    inset 0 1px 1px rgba(255,255,255,.48),
+    inset 0 -1px 2px rgba(0,0,0,.08),
+    0 7px 20px color-mix(in srgb,var(--accent) 25%,transparent);
+}
+/* Secondary glass buttons */
+.app .secondary-button,
+.app .panel-heading button,
+.app .item-actions button,
+.app .plan-heading button,
+.app .list-card>button,
+.app .theme-toggle{
+  background:color-mix(in srgb,var(--surface) 55%,var(--accent-soft));
+  border:1px solid rgba(255,255,255,.48);
+  color:var(--accent-dark);
+}
+/* Sidebar glass navigation */
+.app .sidebar nav button{
+  background:transparent;
+  border:1px solid transparent;
+  box-shadow:none;
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+}
+.app .sidebar nav button:hover,
+.app .sidebar nav button.active{
+  background:color-mix(in srgb,var(--accent-soft) 72%,transparent);
+  border-color:rgba(255,255,255,.35);
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.38),0 4px 12px rgba(30,45,35,.05);
+}
+/* Glass form controls */
+.app input:not([type="checkbox"]):not([type="range"]),
+.app textarea,
+.app select{
+  background:color-mix(in srgb,var(--surface-soft) 72%,transparent);
+  border:1px solid rgba(255,255,255,.38);
+  backdrop-filter:blur(12px) saturate(150%);
+  -webkit-backdrop-filter:blur(12px) saturate(150%);
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.35);
+}
+.app input:focus,
+.app textarea:focus,
+.app select:focus{
+  border-color:color-mix(in srgb,var(--accent) 65%,white);
+  box-shadow:0 0 0 3px var(--accent-soft),inset 0 1px 2px rgba(255,255,255,.4);
+}
+/* Smaller glass cards */
+.app .list-card,
+.app .calendar-row,
+.app .task,
+.app .plan-item,
+.app .empty-state,
+.app .cycle-legend-item{
+  background:color-mix(in srgb,var(--surface-soft) 75%,transparent);
+  border:1px solid rgba(255,255,255,.32);
+  backdrop-filter:blur(12px) saturate(150%);
+  -webkit-backdrop-filter:blur(12px) saturate(150%);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.3),0 4px 12px rgba(30,45,35,.035);
+}
+/* Calendar glass days */
+.app .calendar-day{
+  background:color-mix(in srgb,var(--surface-soft) 72%,transparent);
+  border:1px solid rgba(255,255,255,.4);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.38);
+}
+.app .calendar-day.selected{
+  background:linear-gradient(145deg,var(--accent),var(--accent-dark));
+  color:#fff;
+  border-color:rgba(255,255,255,.55);
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.42),0 5px 15px color-mix(in srgb,var(--accent) 28%,transparent);
+}
+/* Glass calendar and modal */
+.app .detail-backdrop{
+  background:rgba(15,22,18,.38);
+  backdrop-filter:blur(12px) saturate(130%);
+  -webkit-backdrop-filter:blur(12px) saturate(130%);
+}
+.app .detail-modal{
+  background:color-mix(in srgb,var(--surface) 78%,transparent);
+  border:1px solid rgba(255,255,255,.48);
+  box-shadow:0 25px 70px rgba(0,0,0,.2),inset 0 1px 2px rgba(255,255,255,.5);
+}
+/* Dark mode glass */
+.app.dark .panel,
+.app.dark .stat-card,
+.app.dark .clock-card,
+.app.dark .timer-card,
+.app.dark .login-card,
+.app.dark .detail-modal,
+.app.dark .sidebar,
+.app.dark .topbar{
+  background:color-mix(in srgb,var(--surface) 78%,transparent);
+  border-color:rgba(255,255,255,.12);
+}
+.app.dark button:not(.calendar-day)::before{
+  background:
+    radial-gradient(ellipse at 0% 0%,rgba(255,255,255,.2),transparent 34%),
+    radial-gradient(ellipse at 100% 100%,rgba(255,255,255,.09),transparent 30%);
+}
+.app.dark .list-card,
+.app.dark .calendar-row,
+.app.dark .task,
+.app.dark .plan-item,
+.app.dark .empty-state{
+  background:color-mix(in srgb,var(--surface-soft) 80%,transparent);
+  border-color:rgba(255,255,255,.1);
+}
+.app.dark input:not([type="checkbox"]):not([type="range"]),
+.app.dark textarea,
+.app.dark select{
+  background:rgba(255,255,255,.045);
+  border-color:rgba(255,255,255,.13);
+}
+/* Reduce unwanted effects on disabled controls */
+.app button:disabled{
+  transform:none!important;
+  box-shadow:none;
+  opacity:.55;
+}
+/* Performance and accessibility */
+@media(prefers-reduced-motion:reduce){
+  .app button,
+  .app .panel,
+  .app .list-card{
+    transition:none!important;
+    animation:none!important;
+  }
+}
+
 
