@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "./lib/supabase";
 import "./App.css";
@@ -28,16 +27,24 @@ const palettes = [
   ["plum", "آلویی", "#967b9e"],
 ];
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+};
+
 const jalali = (value) => {
   if (!value) return "—";
+  const parts = String(value).slice(0, 10).split("-").map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return "—";
+  const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], 12));
   return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
     year: "numeric",
     month: "long",
     day: "numeric",
-  }).format(new Date(`${value}T12:00:00`));
+  }).format(date);
 };
-const dateInput = (value) => value || todayISO();
+
 const errorText = (error) => error?.message || "خطای نامشخص";
 
 function Panel({ title, children, action }) {
@@ -74,6 +81,7 @@ export default function App() {
   const [page, setPage] = useState("overview");
   const [dark, setDark] = useState(localStorage.getItem("nira-dark") === "true");
   const [palette, setPalette] = useState(localStorage.getItem("nira-palette") || "sage");
+  const [currentTime, setCurrentTime] = useState(new Date());
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -212,8 +220,10 @@ export default function App() {
       setHealthRecords(data[8]);
       setDailyStatuses(data[9]);
       setCycleRecords(data[10]);
+
       const ownSettings = data[11].find((item) => item.user_id === uid);
       setCycleSettings(ownSettings || null);
+
       if (ownSettings) {
         setCycleLength(String(ownSettings.cycle_length || 28));
         setPeriodLength(String(ownSettings.period_length || 5));
@@ -254,6 +264,11 @@ export default function App() {
     localStorage.setItem("nira-dark", String(dark));
     localStorage.setItem("nira-palette", palette);
   }, [dark, palette]);
+
+  useEffect(() => {
+    const clock = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(clock);
+  }, []);
 
   useEffect(() => {
     if (!timerRunning) return;
@@ -390,6 +405,7 @@ export default function App() {
   const addStudySession = (e) => {
     e.preventDefault();
     if (!studyTitle.trim() || Number(studyMinutes) <= 0) return;
+
     const elapsedMinutes = timerSeconds > 0
       ? Math.max(1, Math.round(timerSeconds / 60))
       : Number(studyMinutes);
@@ -429,6 +445,7 @@ export default function App() {
   const createPlan = async (e) => {
     e.preventDefault();
     if (!isAdmin || !planTitle.trim()) return;
+
     const result = await supabase.from("study_plans").insert({
       workspace_id: WORKSPACE_ID,
       created_by: currentUserId,
@@ -444,6 +461,7 @@ export default function App() {
 
   const addPlanItem = async (planId) => {
     if (!isAdmin || !planItemTitle.trim()) return;
+
     const result = await supabase.from("study_plan_items").insert({
       plan_id: planId,
       workspace_id: WORKSPACE_ID,
@@ -451,6 +469,7 @@ export default function App() {
       subject_title: planItemTitle.trim(),
       sort_order: planItems.filter((i) => i.plan_id === planId).length,
     });
+
     if (result.error) return fail(errorText(result.error));
     setPlanItemTitle("");
     say("مورد به برنامه اضافه شد.");
@@ -460,6 +479,7 @@ export default function App() {
   const togglePlanProgress = async (itemId, checked) => {
     const existing = progress.find((p) => p.item_id === itemId && p.user_id === currentUserId);
     let result;
+
     if (existing) {
       result = await supabase.from("study_plan_progress")
         .update({ completed: checked, updated_at: new Date().toISOString() })
@@ -472,6 +492,7 @@ export default function App() {
         completed: checked,
       });
     }
+
     if (result.error) return fail(errorText(result.error));
     await refresh();
   };
@@ -480,6 +501,7 @@ export default function App() {
     if (!isAdmin) return;
     const title = window.prompt("عنوان جدید:", item.title);
     if (title === null || !title.trim()) return;
+
     await run(() => supabase.from("study_plan_items").update({
       title: title.trim(),
       subject_title: title.trim(),
@@ -493,6 +515,7 @@ export default function App() {
 
   const deletePlan = (plan) => {
     if (!isAdmin || !window.confirm("کل برنامه این روز حذف شود؟")) return;
+
     run(async () => {
       const items = planItems.filter((i) => i.plan_id === plan.id);
       for (const item of items) {
@@ -506,6 +529,7 @@ export default function App() {
   const saveHealth = (e) => {
     e.preventDefault();
     if (!healthTitle.trim()) return;
+
     run(() => supabase.from("health_records").insert({
       workspace_id: WORKSPACE_ID,
       user_id: currentUserId,
@@ -521,10 +545,12 @@ export default function App() {
 
   const editHealth = async (item) => {
     if (item.user_id !== currentUserId) return;
+
     const title = window.prompt("عنوان:", item.title);
     if (title === null || !title.trim()) return;
     const description = window.prompt("توضیحات:", item.description || "");
     if (description === null) return;
+
     await run(() => supabase.from("health_records").update({
       title: title.trim(),
       description,
@@ -533,12 +559,14 @@ export default function App() {
 
   const deleteHealth = (item) => {
     if (item.user_id !== currentUserId || !window.confirm("این مورد حذف شود؟")) return;
+
     run(() => supabase.from("health_records").delete()
       .eq("id", item.id).eq("user_id", currentUserId), "اطلاعات حذف شد.");
   };
 
   const saveMentalStatus = async (e) => {
     e.preventDefault();
+
     const existing = dailyStatuses.find((s) =>
       s.user_id === currentUserId && s.status_date === todayISO()
     );
@@ -557,6 +585,7 @@ export default function App() {
         status_date: todayISO(),
       });
     }
+
     if (result.error) return fail(errorText(result.error));
     say("وضعیت روحی امروز ثبت شد.");
     await refresh();
@@ -564,6 +593,7 @@ export default function App() {
 
   const saveCycleSettings = async () => {
     if (currentUserId !== cycleUserId) return;
+
     const values = {
       workspace_id: WORKSPACE_ID,
       user_id: currentUserId,
@@ -571,10 +601,12 @@ export default function App() {
       period_length: Number(periodLength),
       updated_at: new Date().toISOString(),
     };
+
     const existing = cycleSettings;
     const result = existing
       ? await supabase.from("cycle_settings").update(values).eq("id", existing.id)
       : await supabase.from("cycle_settings").insert(values);
+
     if (result.error) return fail(errorText(result.error));
     say("تنظیمات چرخه ذخیره شد.");
     await refresh();
@@ -583,6 +615,7 @@ export default function App() {
   const addCycleRecord = (e) => {
     e.preventDefault();
     if (currentUserId !== cycleUserId) return;
+
     run(() => supabase.from("cycle_records").insert({
       workspace_id: WORKSPACE_ID,
       user_id: currentUserId,
@@ -592,15 +625,18 @@ export default function App() {
 
   const deleteCycleRecord = (item) => {
     if (currentUserId !== cycleUserId || !window.confirm("این تاریخ حذف شود؟")) return;
+
     run(() => supabase.from("cycle_records").delete()
       .eq("id", item.id).eq("user_id", currentUserId), "تاریخ حذف شد.");
   };
 
   const cycleInfo = useMemo(() => {
     if (!cycleUserId) return null;
+
     const records = cycleRecords
       .filter((r) => r.user_id === cycleUserId)
       .sort((a, b) => b.start_date.localeCompare(a.start_date));
+
     const latest = records[0];
     if (!latest) return null;
 
@@ -609,8 +645,10 @@ export default function App() {
     const start = new Date(`${latest.start_date}T12:00:00`);
     const now = new Date();
     const day = Math.max(1, Math.floor((now - start) / 86400000) + 1);
+
     const next = new Date(start);
     next.setDate(next.getDate() + length);
+
     const ovulation = new Date(start);
     ovulation.setDate(ovulation.getDate() + length - 14);
 
@@ -633,18 +671,25 @@ export default function App() {
     s.user_id === currentUserId && s.status_date === todayISO()
   );
 
-  const memberName = (id) => {
-    const found = members.find((m) => m.user_id === id);
-    return found?.user_id === currentUserId
-      ? (profile?.display_name || "من")
-      : (members.find((m) => m.user_id === id)?.display_name || "عضو دیگر");
-  };
-
   const totalStudyMinutes = sessions
     .filter((s) => s.user_id === currentUserId)
     .reduce((sum, s) => sum + Number(s.duration_minutes || 0), 0);
 
   const timerDisplay = `${String(Math.floor(timerSeconds / 60)).padStart(2, "0")}:${String(timerSeconds % 60).padStart(2, "0")}`;
+
+  const clockDate = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(currentTime);
+
+  const clockTime = new Intl.DateTimeFormat("fa-IR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).format(currentTime);
 
   const calendarItems = [
     ...events.map((e) => ({ date: e.event_date, title: e.title, type: "رویداد" })),
@@ -657,16 +702,22 @@ export default function App() {
     return (
       <main className="login-page">
         <form className="login-card" onSubmit={login}>
-          <h1>NIRA</h1>
+          <div className="login-brand">NIRA</div>
+          <h1>به فضای مشترک خودتان خوش آمدید</h1>
           <p>فضای مشترک برنامه‌ریزی و زندگی</p>
+
           <Field label="ایمیل">
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </Field>
+
           <Field label="رمز عبور">
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </Field>
+
           {error && <p className="error-message">{error}</p>}
-          <button className="primary-button" disabled={busy}>{busy ? "در حال ورود..." : "ورود به NIRA"}</button>
+          <button className="primary-button" disabled={busy}>
+            {busy ? "در حال ورود..." : "ورود به NIRA"}
+          </button>
         </form>
       </main>
     );
@@ -679,13 +730,16 @@ export default function App() {
           <h2>NIRA</h2>
           <span>فضای مشترک شما</span>
         </div>
+
         <nav>
           {navItems.map(([id, label, icon]) => (
             <button key={id} className={page === id ? "active" : ""} onClick={() => setPage(id)}>
-              <span>{icon}</span>{label}
+              <span>{icon}</span>
+              {label}
             </button>
           ))}
         </nav>
+
         <button className="logout-button" onClick={logout}>خروج از حساب</button>
       </aside>
 
@@ -695,7 +749,9 @@ export default function App() {
             <h2>{navItems.find((n) => n[0] === page)?.[1] || "NIRA"}</h2>
             <span>{jalali(todayISO())}</span>
           </div>
-          <button onClick={() => setDark(!dark)}>{dark ? "☀️" : "🌙"}</button>
+          <button className="theme-toggle" onClick={() => setDark(!dark)}>
+            {dark ? "☀️" : "🌙"}
+          </button>
         </header>
 
         <div className="content">
@@ -710,10 +766,25 @@ export default function App() {
                 <p>به فضای مشترک NIRA خوش آمدی.</p>
               </section>
 
+              <section className="clock-card">
+                <div className="clock-date">{clockDate}</div>
+                <div className="clock-time" dir="ltr">{clockTime}</div>
+                <div className="clock-caption">زمان محلی دستگاه شما</div>
+              </section>
+
               <div className="stats-grid">
-                <div className="stat-card"><strong>{projects.length}</strong><span>پروژه‌ها</span></div>
-                <div className="stat-card"><strong>{tasks.filter((t) => !t.completed).length}</strong><span>وظایف باقی‌مانده</span></div>
-                <div className="stat-card"><strong>{Math.floor(totalStudyMinutes / 60)}:{String(totalStudyMinutes % 60).padStart(2, "0")}</strong><span>ساعت مطالعه من</span></div>
+                <div className="stat-card">
+                  <strong>{projects.length}</strong>
+                  <span>پروژه‌ها</span>
+                </div>
+                <div className="stat-card">
+                  <strong>{tasks.filter((t) => !t.completed).length}</strong>
+                  <span>وظایف باقی‌مانده</span>
+                </div>
+                <div className="stat-card">
+                  <strong>{Math.floor(totalStudyMinutes / 60)}:{String(totalStudyMinutes % 60).padStart(2, "0")}</strong>
+                  <span>ساعت مطالعه من</span>
+                </div>
               </div>
 
               <Panel title="اعلان‌ها">
@@ -729,7 +800,8 @@ export default function App() {
               <Panel title="وظایف نزدیک">
                 {tasks.filter((t) => !t.completed).slice(0, 5).map((t) => (
                   <div className="task" key={t.id}>
-                    <span>{t.title}</span><small>{jalali(t.due_date)}</small>
+                    <span>{t.title}</span>
+                    <small>{jalali(t.due_date)}</small>
                   </div>
                 ))}
                 {!tasks.some((t) => !t.completed) && <Empty>وظیفه بازی باقی نمانده است.</Empty>}
@@ -742,10 +814,14 @@ export default function App() {
                     {planItems.filter((i) => i.plan_id === p.id).map((item) => {
                       const mine = progress.find((x) => x.item_id === item.id && x.user_id === currentUserId);
                       const theirs = progress.find((x) => x.item_id === item.id && x.user_id !== currentUserId);
+
                       return (
                         <div className="plan-item" key={item.id}>
                           <span>{item.title}</span>
-                          <small>من: {mine?.completed ? "انجام شد" : "انجام نشده"} | نفر دوم: {theirs?.completed ? "انجام شد" : "انجام نشده"}</small>
+                          <small>
+                            من: {mine?.completed ? "انجام شد" : "انجام نشده"} |
+                            نفر دوم: {theirs?.completed ? "انجام شد" : "انجام نشده"}
+                          </small>
                         </div>
                       );
                     })}
@@ -771,16 +847,27 @@ export default function App() {
             <>
               <Panel title="افزودن پروژه">
                 <form onSubmit={addProject} className="form-grid">
-                  <Field label="عنوان پروژه"><input value={projectTitle} onChange={(e) => setProjectTitle(e.target.value)} required /></Field>
-                  <Field label="تاریخ"><input type="date" value={projectDate} onChange={(e) => setProjectDate(e.target.value)} /></Field>
-                  <Field label="توضیحات"><textarea value={projectDescription} onChange={(e) => setProjectDescription(e.target.value)} /></Field>
+                  <Field label="عنوان پروژه">
+                    <input value={projectTitle} onChange={(e) => setProjectTitle(e.target.value)} required />
+                  </Field>
+                  <Field label="تاریخ">
+                    <input type="date" value={projectDate} onChange={(e) => setProjectDate(e.target.value)} />
+                  </Field>
+                  <Field label="توضیحات">
+                    <textarea value={projectDescription} onChange={(e) => setProjectDescription(e.target.value)} />
+                  </Field>
                   <button className="primary-button" disabled={busy}>ثبت پروژه</button>
                 </form>
               </Panel>
+
               <Panel title="پروژه‌ها">
                 {projects.length ? projects.map((p) => (
                   <article className="list-card" key={p.id}>
-                    <div><strong>{p.title}</strong><p>{p.description}</p><small>{jalali(p.project_date)}</small></div>
+                    <div>
+                      <strong>{p.title}</strong>
+                      <p>{p.description}</p>
+                      <small>{jalali(p.project_date)}</small>
+                    </div>
                     <div className="item-actions">
                       <button onClick={() => editProject(p)}>ویرایش</button>
                       <button onClick={() => deleteProject(p)}>حذف</button>
@@ -795,11 +882,16 @@ export default function App() {
             <>
               <Panel title="افزودن وظیفه">
                 <form onSubmit={addTask} className="form-grid">
-                  <Field label="عنوان وظیفه"><input value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} required /></Field>
-                  <Field label="موعد انجام"><input type="date" value={taskDate} onChange={(e) => setTaskDate(e.target.value)} /></Field>
+                  <Field label="عنوان وظیفه">
+                    <input value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} required />
+                  </Field>
+                  <Field label="موعد انجام">
+                    <input type="date" value={taskDate} onChange={(e) => setTaskDate(e.target.value)} />
+                  </Field>
                   <button className="primary-button" disabled={busy}>افزودن</button>
                 </form>
               </Panel>
+
               <Panel title="همه وظایف">
                 {tasks.map((t) => (
                   <article className="list-card" key={t.id}>
@@ -823,16 +915,25 @@ export default function App() {
             <>
               <Panel title="افزودن رویداد">
                 <form onSubmit={addEvent} className="form-grid">
-                  <Field label="عنوان رویداد"><input value={eventTitle} onChange={(e) => setEventTitle(e.target.value)} required /></Field>
-                  <Field label="تاریخ"><input type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} /></Field>
+                  <Field label="عنوان رویداد">
+                    <input value={eventTitle} onChange={(e) => setEventTitle(e.target.value)} required />
+                  </Field>
+                  <Field label="تاریخ">
+                    <input type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
+                    <small className="date-hint">تاریخ انتخاب‌شده: {jalali(eventDate)}</small>
+                  </Field>
                   <button className="primary-button" disabled={busy}>ثبت رویداد</button>
                 </form>
               </Panel>
+
               <Panel title="رویدادها و برنامه‌ها">
                 {calendarItems.length ? calendarItems.map((item, index) => (
                   <div className="calendar-row" key={`${item.type}-${item.title}-${index}`}>
-                    <div><strong>{item.title}</strong><small>{item.type}</small></div>
-                    <span>{jalali(item.date)}</span>
+                    <div>
+                      <strong>{item.title}</strong>
+                      <small>{item.type}</small>
+                    </div>
+                    <span className="calendar-date">{jalali(item.date)}</span>
                   </div>
                 )) : <Empty />}
               </Panel>
@@ -842,15 +943,41 @@ export default function App() {
           {!loading && page === "study" && (
             <>
               <Panel title="تایمر مطالعه">
-                <div className="timer-display">{timerDisplay}</div>
-                <div className="timer-controls">
-                  <button onClick={() => setTimerRunning(!timerRunning)}>{timerRunning ? "توقف" : "شروع"}</button>
-                  <button onClick={() => { setTimerRunning(false); setTimerSeconds(0); }}>بازنشانی</button>
+                <div className="timer-card">
+                  <div className="timer-topline">
+                    <span className={`timer-dot ${timerRunning ? "running" : ""}`}></span>
+                    <span>{timerRunning ? "در حال تمرکز" : "آماده شروع"}</span>
+                  </div>
+
+                  <div className="timer-display" dir="ltr">{timerDisplay}</div>
+
+                  <div className="timer-caption">
+                    {timerRunning ? "روی کار خودت تمرکز کن..." : "زمان مخصوص خودت را شروع کن"}
+                  </div>
+
+                  <div className="timer-controls">
+                    <button className="timer-start" onClick={() => setTimerRunning(!timerRunning)}>
+                      {timerRunning ? "توقف تایمر" : "شروع تمرکز"}
+                    </button>
+                    <button className="timer-reset" onClick={() => {
+                      setTimerRunning(false);
+                      setTimerSeconds(0);
+                    }}>
+                      بازنشانی
+                    </button>
+                  </div>
                 </div>
+
                 <form onSubmit={addStudySession} className="form-grid">
-                  <Field label="عنوان درس"><input value={studyTitle} onChange={(e) => setStudyTitle(e.target.value)} placeholder="مثلاً زیست‌شناسی" required /></Field>
-                  <Field label="تاریخ مطالعه"><input type="date" value={studyDate} onChange={(e) => setStudyDate(e.target.value)} /></Field>
-                  <Field label="مدت (دقیقه) در صورت استفاده نکردن از تایمر"><input type="number" min="1" value={studyMinutes} onChange={(e) => setStudyMinutes(e.target.value)} /></Field>
+                  <Field label="عنوان درس">
+                    <input value={studyTitle} onChange={(e) => setStudyTitle(e.target.value)} placeholder="مثلاً زیست‌شناسی" required />
+                  </Field>
+                  <Field label="تاریخ مطالعه">
+                    <input type="date" value={studyDate} onChange={(e) => setStudyDate(e.target.value)} />
+                  </Field>
+                  <Field label="مدت (دقیقه) در صورت استفاده نکردن از تایمر">
+                    <input type="number" min="1" value={studyMinutes} onChange={(e) => setStudyMinutes(e.target.value)} />
+                  </Field>
                   <Field label="نوع بخش">
                     <select value={partType} onChange={(e) => setPartType(e.target.value)}>
                       <option value="focus">مطالعه</option>
@@ -865,31 +992,50 @@ export default function App() {
               <Panel title="برنامه روزانه مشترک">
                 {isAdmin && (
                   <form onSubmit={createPlan} className="form-grid">
-                    <Field label="عنوان برنامه"><input value={planTitle} onChange={(e) => setPlanTitle(e.target.value)} required /></Field>
-                    <Field label="تاریخ برنامه"><input type="date" value={planDate} onChange={(e) => setPlanDate(e.target.value)} /></Field>
+                    <Field label="عنوان برنامه">
+                      <input value={planTitle} onChange={(e) => setPlanTitle(e.target.value)} required />
+                    </Field>
+                    <Field label="تاریخ برنامه">
+                      <input type="date" value={planDate} onChange={(e) => setPlanDate(e.target.value)} />
+                    </Field>
                     <button className="primary-button">ساخت برنامه</button>
                   </form>
                 )}
+
                 {plans.map((plan) => (
                   <div className="plan-block" key={plan.id}>
                     <div className="plan-heading">
-                      <div><strong>{plan.title}</strong><small>{jalali(plan.plan_date)}</small></div>
+                      <div>
+                        <strong>{plan.title}</strong>
+                        <small>{jalali(plan.plan_date)}</small>
+                      </div>
                       {isAdmin && <button onClick={() => deletePlan(plan)}>حذف برنامه</button>}
                     </div>
+
                     {planItems.filter((i) => i.plan_id === plan.id).map((item) => {
                       const mine = progress.find((p) => p.item_id === item.id && p.user_id === currentUserId);
                       const other = progress.find((p) => p.item_id === item.id && p.user_id !== currentUserId);
+
                       return (
                         <div className="plan-item" key={item.id}>
                           <label>
                             <input type="checkbox" checked={!!mine?.completed} onChange={(e) => togglePlanProgress(item.id, e.target.checked)} />
                             {item.title}
                           </label>
-                          <small>پیشرفت من: {mine?.completed ? "انجام شد" : "باقی‌مانده"} | نفر دوم: {other?.completed ? "انجام شد" : "باقی‌مانده"}</small>
-                          {isAdmin && <div className="item-actions"><button onClick={() => editPlanItem(item)}>ویرایش</button><button onClick={() => deletePlanItem(item)}>حذف</button></div>}
+                          <small>
+                            پیشرفت من: {mine?.completed ? "انجام شد" : "باقی‌مانده"} |
+                            نفر دوم: {other?.completed ? "انجام شد" : "باقی‌مانده"}
+                          </small>
+                          {isAdmin && (
+                            <div className="item-actions">
+                              <button onClick={() => editPlanItem(item)}>ویرایش</button>
+                              <button onClick={() => deletePlanItem(item)}>حذف</button>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
+
                     {isAdmin && (
                       <div className="inline-form">
                         <input value={planItemTitle} onChange={(e) => setPlanItemTitle(e.target.value)} placeholder="عنوان درس یا فعالیت" />
@@ -898,14 +1044,21 @@ export default function App() {
                     )}
                   </div>
                 ))}
+
                 {!plans.length && <Empty>هنوز برنامه مطالعاتی ساخته نشده است.</Empty>}
               </Panel>
 
               <Panel title="جلسات مطالعه من">
                 {sessions.filter((s) => s.user_id === currentUserId).map((s) => (
                   <article className="list-card" key={s.id}>
-                    <div><strong>{s.subject_title || "جلسه مطالعه"}</strong><small>{jalali(s.session_date)} · {s.duration_minutes} دقیقه</small></div>
-                    <div className="item-actions"><button onClick={() => editSession(s)}>ویرایش</button><button onClick={() => deleteSession(s)}>حذف</button></div>
+                    <div>
+                      <strong>{s.subject_title || "جلسه مطالعه"}</strong>
+                      <small>{jalali(s.session_date)} · {s.duration_minutes} دقیقه</small>
+                    </div>
+                    <div className="item-actions">
+                      <button onClick={() => editSession(s)}>ویرایش</button>
+                      <button onClick={() => deleteSession(s)}>حذف</button>
+                    </div>
                   </article>
                 ))}
                 {!sessions.some((s) => s.user_id === currentUserId) && <Empty />}
@@ -919,10 +1072,17 @@ export default function App() {
                 <form onSubmit={saveMentalStatus} className="form-grid">
                   <Field label="حال امروز">
                     <select value={mentalStatus} onChange={(e) => setMentalStatus(e.target.value)}>
-                      <option>عالی</option><option>خوب</option><option>معمولی</option><option>خسته</option><option>ناراحت</option><option>مضطرب</option>
+                      <option>عالی</option>
+                      <option>خوب</option>
+                      <option>معمولی</option>
+                      <option>خسته</option>
+                      <option>ناراحت</option>
+                      <option>مضطرب</option>
                     </select>
                   </Field>
-                  <Field label="توضیحات"><textarea value={mentalDescription} onChange={(e) => setMentalDescription(e.target.value)} /></Field>
+                  <Field label="توضیحات">
+                    <textarea value={mentalDescription} onChange={(e) => setMentalDescription(e.target.value)} />
+                  </Field>
                   <button className="primary-button">ثبت وضعیت امروز</button>
                 </form>
                 {myMental && <p>وضعیت ثبت‌شده امروز: {myMental.status} — {myMental.description}</p>}
@@ -930,8 +1090,12 @@ export default function App() {
 
               <Panel title="ثبت اطلاعات سلامت جسمی">
                 <form onSubmit={saveHealth} className="form-grid">
-                  <Field label="عنوان"><input value={healthTitle} onChange={(e) => setHealthTitle(e.target.value)} required placeholder="مثلاً وضعیت خواب" /></Field>
-                  <Field label="توضیحات"><textarea value={healthDescription} onChange={(e) => setHealthDescription(e.target.value)} /></Field>
+                  <Field label="عنوان">
+                    <input value={healthTitle} onChange={(e) => setHealthTitle(e.target.value)} required placeholder="مثلاً وضعیت خواب" />
+                  </Field>
+                  <Field label="توضیحات">
+                    <textarea value={healthDescription} onChange={(e) => setHealthDescription(e.target.value)} />
+                  </Field>
                   <button className="primary-button" disabled={busy}>ثبت اطلاعات</button>
                 </form>
               </Panel>
@@ -958,7 +1122,10 @@ export default function App() {
               <Panel title="وضعیت روحی هر دو نفر">
                 {dailyStatuses.slice(0, 20).map((item) => (
                   <div className="list-card" key={item.id}>
-                    <div><strong>{item.user_id === currentUserId ? "من" : "نفر دیگر"}: {item.status}</strong><p>{item.description}</p></div>
+                    <div>
+                      <strong>{item.user_id === currentUserId ? "من" : "نفر دیگر"}: {item.status}</strong>
+                      <p>{item.description}</p>
+                    </div>
                     <small>{jalali(item.status_date)}</small>
                   </div>
                 ))}
@@ -968,15 +1135,24 @@ export default function App() {
               {currentUserId === cycleUserId && (
                 <Panel title="مدیریت چرخه قاعدگی">
                   <p className="muted">این اطلاعات فقط توسط صاحب چرخه قابل ثبت و ویرایش است.</p>
+
                   <form onSubmit={addCycleRecord} className="form-grid">
-                    <Field label="تاریخ شروع قاعدگی"><input type="date" value={cycleStart} onChange={(e) => setCycleStart(e.target.value)} required /></Field>
+                    <Field label="تاریخ شروع قاعدگی">
+                      <input type="date" value={cycleStart} onChange={(e) => setCycleStart(e.target.value)} required />
+                    </Field>
                     <button className="primary-button">ثبت تاریخ شروع</button>
                   </form>
+
                   <div className="form-grid">
-                    <Field label="طول معمول چرخه (روز)"><input type="number" min="20" max="45" value={cycleLength} onChange={(e) => setCycleLength(e.target.value)} /></Field>
-                    <Field label="مدت قاعدگی (روز)"><input type="number" min="2" max="10" value={periodLength} onChange={(e) => setPeriodLength(e.target.value)} /></Field>
+                    <Field label="طول معمول چرخه (روز)">
+                      <input type="number" min="20" max="45" value={cycleLength} onChange={(e) => setCycleLength(e.target.value)} />
+                    </Field>
+                    <Field label="مدت قاعدگی (روز)">
+                      <input type="number" min="2" max="10" value={periodLength} onChange={(e) => setPeriodLength(e.target.value)} />
+                    </Field>
                     <button onClick={saveCycleSettings} className="primary-button">ذخیره تنظیمات</button>
                   </div>
+
                   {cycleRecords.filter((r) => r.user_id === currentUserId).map((r) => (
                     <div className="list-card" key={r.id}>
                       <span>{jalali(r.start_date)}</span>
@@ -1004,23 +1180,33 @@ export default function App() {
             <>
               <Panel title="اطلاعات پروفایل">
                 <form onSubmit={(e) => { e.preventDefault(); saveProfile(); }} className="form-grid">
-                  <Field label="نام نمایشی"><input value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></Field>
-                  <Field label="ایمیل حساب"><input value={user?.email || ""} disabled /></Field>
+                  <Field label="نام نمایشی">
+                    <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+                  </Field>
+                  <Field label="ایمیل حساب">
+                    <input value={user?.email || ""} disabled />
+                  </Field>
                   <button className="primary-button">ذخیره پروفایل</button>
                 </form>
               </Panel>
+
               <Panel title="انتخاب رنگ‌بندی">
                 <div className="palette-grid">
                   {palettes.map(([id, name, color]) => (
                     <button key={id} className={palette === id ? "selected" : ""} onClick={() => setPalette(id)}>
-                      <span style={{ background: color }} />{name}
+                      <span style={{ background: color }} />
+                      {name}
                     </button>
                   ))}
                 </div>
               </Panel>
+
               <Panel title="تنظیمات نمایش">
-                <button onClick={() => setDark(!dark)}>{dark ? "فعال‌کردن تم روشن" : "فعال‌کردن تم تاریک"}</button>
+                <button className="secondary-button" onClick={() => setDark(!dark)}>
+                  {dark ? "فعال‌کردن تم روشن" : "فعال‌کردن تم تاریک"}
+                </button>
               </Panel>
+
               <button className="logout-button" onClick={logout}>خروج از حساب کاربری</button>
             </>
           )}
