@@ -72,6 +72,7 @@ export default function App() {
   const [page, setPage] = useState("overview");
   const [dark, setDark] = useState(localStorage.getItem("nira-dark") === "true");
   const [palette, setPalette] = useState(localStorage.getItem("nira-palette") || "sage");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -284,6 +285,7 @@ export default function App() {
   const logout = async () => {
     await supabase.auth.signOut();
     setPage("overview");
+    setMobileMenuOpen(false);
   };
   const saveProfile = () => run(
     () => supabase.from("profiles").upsert({
@@ -629,15 +631,94 @@ export default function App() {
     );
   }
   return (
-    <div className={`app ${dark ? "dark" : ""} palette-${palette}`} dir="rtl">
-      <aside className="sidebar">
+    <div className={`app ${dark ? "dark" : ""} palette-${palette}`} dir="rtl" style={{ colorScheme: dark ? "dark" : "light" }}>
+      <style>{`
+        .app:not(.dark){
+          --page:#f5f7f4;
+          --surface:#ffffff;
+          --surface-soft:#fafbf9;
+          --text:#303a34;
+          --muted:#858d89;
+          --border:#e7ebe5;
+          color:#303a34;
+          color-scheme:light;
+        }
+        .app.dark{color-scheme:dark}
+        .menu-toggle{
+          display:none;
+          width:42px;
+          height:42px;
+          flex-shrink:0;
+          align-items:center;
+          justify-content:center;
+          border:1px solid var(--border);
+          border-radius:12px;
+          background:var(--surface-soft);
+          color:var(--text);
+          font-size:23px;
+          cursor:pointer;
+        }
+        .mobile-menu-backdrop{display:none}
+        @media(max-width:760px){
+          .topbar{justify-content:flex-start;gap:12px}
+          .topbar>div{flex:1;min-width:0}
+          .topbar .menu-toggle{display:flex}
+          .sidebar{
+            position:fixed!important;
+            right:0!important;
+            top:0!important;
+            bottom:0!important;
+            width:275px!important;
+            max-width:85vw;
+            height:100dvh!important;
+            overflow-y:auto;
+            z-index:1002;
+            background:var(--surface)!important;
+            transform:translateX(110%);
+            transition:transform .25s ease;
+            box-shadow:none;
+          }
+          .sidebar.sidebar-open{
+            transform:translateX(0);
+            box-shadow:0 0 35px rgba(0,0,0,.18);
+          }
+          .mobile-menu-backdrop{
+            display:block;
+            position:fixed;
+            inset:0;
+            width:100%;
+            height:100%;
+            padding:0;
+            border:0;
+            border-radius:0;
+            background:rgba(0,0,0,.38);
+            z-index:1001;
+          }
+          .app.dark .mobile-menu-backdrop{background:rgba(0,0,0,.58)}
+        }
+      `}</style>
+      {mobileMenuOpen && (
+        <button
+          className="mobile-menu-backdrop"
+          aria-label="بستن منو"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+      <aside className={`sidebar ${mobileMenuOpen ? "sidebar-open" : ""}`}>
         <div className="brand">
           <h2>NIRA</h2>
           <span>فضای مشترک شما</span>
         </div>
         <nav>
           {navItems.map(([id, label, icon]) => (
-            <button key={id} className={page === id ? "active" : ""} onClick={() => setPage(id)}>
+            <button
+              key={id}
+              className={page === id ? "active" : ""}
+              onClick={() => {
+                setPage(id);
+                setMobileMenuOpen(false);
+              }}
+            >
               <span>{icon}</span>
               {label}
             </button>
@@ -647,6 +728,14 @@ export default function App() {
       </aside>
       <main className="main">
         <header className="topbar">
+          <button
+            className="menu-toggle"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="باز کردن منو"
+            aria-expanded={mobileMenuOpen}
+          >
+            ☰
+          </button>
           <div>
             <h2>{navItems.find((n) => n[0] === page)?.[1] || "NIRA"}</h2>
             <span>{jalali(todayISO())}</span>
