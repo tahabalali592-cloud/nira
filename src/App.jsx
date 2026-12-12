@@ -871,8 +871,6 @@ export default function App() {
                 </form>
               </Panel>
               <Panel title="برنامه روزانه مشترک">
-                <div className="empty-state">وضعیت دسترسی: {isAdmin ? "ادمین" : "عضو عادی"} | شناسه حساب: {currentUserId}</div>
-                <pre style={{direction:"ltr",textAlign:"left",whiteSpace:"pre-wrap",fontSize:"12px",padding:"12px",background:"#eee",color:"#222",borderRadius:"8px",overflowWrap:"anywhere"}}>{memberDebug}</pre>
                 {isAdmin && (
                   <form onSubmit={createPlan} className="form-grid">
                     <Field label="عنوان برنامه">
