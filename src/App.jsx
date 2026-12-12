@@ -1,843 +1,983 @@
 
 import { useEffect, useMemo, useState } from "react";
-import "./index.css";
 import { supabase } from "./lib/supabase";
+import "./App.css";
 
-const navItems = [
+const WORKSPACE_ID = "637391ae-9d33-4690-945d-33a024fd0204";
+
+const navigation = [
   ["overview", "نمای کلی", "⌂"],
   ["projects", "پروژه‌ها", "▦"],
-  ["planning", "برنامه‌ریزی", "▤"],
+  ["tasks", "وظایف", "☑"],
+  ["calendar", "تقویم", "▦"],
   ["study", "مطالعه و درس", "◷"],
-  ["goals", "اهداف", "◎"],
-  ["life", "وضعیت زندگی", "♡"],
-  ["finance", "مدیریت مالی", "↗"],
+  ["finance", "امور مالی", "◇"],
   ["habits", "عادت‌ها", "✳"],
-  ["journal", "دفتر روزانه", "▧"],
+  ["journal", "ژورنال", "▤"],
   ["notes", "یادداشت‌ها", "✎"],
-  ["profile", "پروفایل من", "♙"]
+  ["profile", "پروفایل", "◎"],
+  ["settings", "تنظیمات", "⚙"],
 ];
 
-const palettes = [
-  { id: "lavender", name: "یاسی آرام", color: "#7776c9", soft: "#efefff" },
-  { id: "sage", name: "سبز مریم‌گلی", color: "#668b78", soft: "#edf5ef" },
-  { id: "ocean", name: "آبی اقیانوسی", color: "#4e83a5", soft: "#eaf3f8" },
-  { id: "rose", name: "رز ملایم", color: "#bd788b", soft: "#faeef2" },
-  { id: "sand", name: "شن و ماسه", color: "#a78355", soft: "#f7f1e8" },
-  { id: "slate", name: "خاکستری مینیمال", color: "#697786", soft: "#edf0f3" }
-];
+const faDate = (date = new Date()) =>
+  new Intl.DateTimeFormat("fa-IR", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(date);
 
-const initialTasks = [
-  { id: 1, title: "مرور برنامه هفتگی", meta: "امروز · برنامه‌ریزی", done: true },
-  { id: 2, title: "تکمیل ساختار پروژه NIRA", meta: "امروز · پروژه شخصی", done: false },
-  { id: 3, title: "مطالعه فصل اول", meta: "امروز · مطالعه", done: false }
-];
+const faTime = (date = new Date()) =>
+  new Intl.DateTimeFormat("fa-IR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(date);
 
-const projects = [
-  { name: "راه‌اندازی NIRA", detail: "طراحی و توسعه فضای کاری دونفره", progress: 42, tag: "شخصی" },
-  { name: "برنامه مطالعاتی", detail: "سامان‌دهی درس‌ها و جلسات مطالعه", progress: 68, tag: "مشترک" },
-  { name: "برنامه مالی", detail: "ثبت هزینه‌ها و هدف‌گذاری مالی", progress: 25, tag: "مشترک" }
-];
-
-const moods = ["خوب", "آرام", "متمرکز", "خسته", "پراسترس", "نیازمند استراحت"];
+const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 
 function App() {
-  const [active, setActive] = useState("overview");
+  const [session, setSession] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [page, setPage] = useState("overview");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [dark, setDark] = useState(false);
-  const [palette, setPalette] = useState("lavender");
+  const [palette, setPalette] = useState("sage");
+  const [clock, setClock] = useState(new Date());
+  const [profile, setProfile] = useState(null);
+  const [displayName, setDisplayName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [dbError, setDbError] = useState("");
 
-  const [tasks, setTasks] = useState(initialTasks);
+  const [projects, setProjects] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
+  const [events, setEvents] = useState([]);
+  const [studySessions, setStudySessions] = useState([]);
 
-  const [seconds, setSeconds] = useState(0);
-  const [running, setRunning] = useState(false);
+  const [messageTitle, setMessageTitle] = useState("");
+  const [messageText, setMessageText] = useState("");
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDate, setTaskDate] = useState(todayISO());
+  const [projectTitle, setProjectTitle] = useState("");
+  const [eventTitle, setEventTitle] = useState("");
+  const [eventDate, setEventDate] = useState(todayISO());
+  const [subject, setSubject] = useState("");
+  const [studyMinutes, setStudyMinutes] = useState("25");
+  const [studyPart, setStudyPart] = useState("focus");
 
-  const [subject, setSubject] = useState("زیست‌شناسی");
-  const [part, setPart] = useState("پارت اول");
-  const [topic, setTopic] = useState("");
+  const [timerSeconds, setTimerSeconds] = useState(0);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [timerMode, setTimerMode] = useState("free");
 
-  const [profile, setProfile] = useState({
-    name: "کاربر اول",
-    age: "",
-    height: "",
-    weight: "",
-    mood: "متمرکز"
-  });
+  const [notice, setNotice] = useState("");
 
-  const [savedProfile, setSavedProfile] = useState(false);
+  const user = session?.user;
 
-  // وضعیت اتصال دیتابیس
-  const [dbStatus, setDbStatus] = useState("در حال بررسی اتصال...");
-  const [dbMessage, setDbMessage] = useState("");
+  const pageTitle = useMemo(
+    () => navigation.find(([key]) => key === page)?.[1] || "NIRA",
+    [page]
+  );
 
-  // بررسی اتصال به Supabase
   useEffect(() => {
-    let cancelled = false;
+    const interval = setInterval(() => setClock(new Date()), 1000);
+    return () => clearInterval(interval);
+  }, []);
 
-    async function checkDatabase() {
-      try {
-        setDbStatus("در حال بررسی اتصال...");
-        setDbMessage("");
+  useEffect(() => {
+    let mounted = true;
 
-        const { data, error } = await supabase
-          .from("nira_connection_test")
-          .select("message")
-          .eq("id", 1)
-          .maybeSingle();
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!mounted) return;
+      if (error) setAuthError(error.message);
+      setSession(data?.session ?? null);
+      setAuthLoading(false);
+    });
 
-        if (cancelled) return;
-
-        if (error) {
-          setDbStatus("خطا در اتصال");
-          setDbMessage(error.message);
-          return;
-        }
-
-        if (!data) {
-          setDbStatus("اتصال برقرار است؛ اطلاعات آزمایشی پیدا نشد");
-          return;
-        }
-
-        setDbStatus("اتصال موفق است");
-        setDbMessage(data.message);
-
-      } catch (error) {
-        if (cancelled) return;
-
-        setDbStatus("خطا در بررسی دیتابیس");
-        setDbMessage(error?.message || "خطای ناشناخته");
-      }
-    }
-
-    checkDatabase();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      setAuthError("");
+    });
 
     return () => {
-      cancelled = true;
+      mounted = false;
+      subscription.unsubscribe();
     };
   }, []);
 
-  // تایمر مطالعه
   useEffect(() => {
-    if (!running) return;
+    if (!user) {
+      setProfile(null);
+      return;
+    }
 
-    const id = window.setInterval(() => {
-      setSeconds(s => s + 1);
+    loadProfile();
+    loadWorkspaceData();
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const interval = setInterval(() => {
+      setTimerSeconds((seconds) => seconds + 1);
     }, 1000);
+    return () => clearInterval(interval);
+  }, [timerRunning]);
 
-    return () => window.clearInterval(id);
-  }, [running]);
+  async function loadProfile() {
+    if (!user) return;
 
-  const today = useMemo(() => {
-    return new Intl.DateTimeFormat("fa-IR", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric"
-    }).format(new Date());
-  }, []);
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, display_name")
+      .eq("id", user.id)
+      .maybeSingle();
 
-  const formatTime = value => {
-    const h = String(Math.floor(value / 3600)).padStart(2, "0");
-    const m = String(Math.floor((value % 3600) / 60)).padStart(2, "0");
-    const s = String(value % 60).padStart(2, "0");
+    if (error) {
+      setDbError("خطا در دریافت پروفایل: " + error.message);
+      return;
+    }
 
-    return `${h}:${m}:${s}`;
-  };
+    setProfile(data);
+    setDisplayName(
+      data?.display_name || user.email?.split("@")[0] || "عضو نیرا"
+    );
+  }
 
-  const pageTitle =
-    navItems.find(([key]) => key === active)?.[1] || "تنظیمات";
+  async function loadWorkspaceData() {
+    if (!user) return;
 
-  const selectedPalette =
-    palettes.find(p => p.id === palette) || palettes[0];
+    setLoading(true);
+    setDbError("");
 
-  const updateProfile = (key, value) => {
-    setProfile(old => ({
-      ...old,
-      [key]: value
-    }));
-  };
+    const results = await Promise.all([
+      supabase
+        .from("projects")
+        .select("*")
+        .eq("workspace_id", WORKSPACE_ID)
+        .order("created_at", { ascending: false }),
+
+      supabase
+        .from("tasks")
+        .select("*")
+        .eq("workspace_id", WORKSPACE_ID)
+        .order("created_at", { ascending: false }),
+
+      supabase
+        .from("announcements")
+        .select("*")
+        .eq("workspace_id", WORKSPACE_ID)
+        .order("created_at", { ascending: false }),
+
+      supabase
+        .from("calendar_events")
+        .select("*")
+        .eq("workspace_id", WORKSPACE_ID)
+        .order("event_date", { ascending: true }),
+
+      supabase
+        .from("study_sessions")
+        .select("*")
+        .eq("workspace_id", WORKSPACE_ID)
+        .order("created_at", { ascending: false }),
+    ]);
+
+    const [projectResult, taskResult, announcementResult, eventResult, studyResult] =
+      results;
+
+    const firstError = results.find((result) => result.error)?.error;
+    if (firstError) setDbError(firstError.message);
+
+    setProjects(projectResult.data || []);
+    setTasks(taskResult.data || []);
+    setAnnouncements(announcementResult.data || []);
+    setEvents(eventResult.data || []);
+    setStudySessions(studyResult.data || []);
+
+    setLoading(false);
+  }
+
+  async function signIn(event) {
+    event.preventDefault();
+    setAuthError("");
+    setAuthBusy(true);
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+
+    if (error) setAuthError(error.message);
+    setAuthBusy(false);
+  }
+
+  async function signOut() {
+    const { error } = await supabase.auth.signOut();
+    if (error) setNotice("خروج ناموفق بود: " + error.message);
+    else {
+      setPage("overview");
+      setPassword("");
+    }
+  }
+
+  async function saveProfile(event) {
+    event.preventDefault();
+    if (!user) return;
+
+    const { data, error } = await supabase
+      .from("profiles")
+      .upsert(
+        {
+          id: user.id,
+          display_name: displayName.trim(),
+        },
+        { onConflict: "id" }
+      )
+      .select()
+      .single();
+
+    if (error) {
+      setNotice("ذخیره پروفایل ناموفق بود: " + error.message);
+      return;
+    }
+
+    setProfile(data);
+    setNotice("پروفایل ذخیره شد.");
+  }
+
+  async function addAnnouncement(event) {
+    event.preventDefault();
+    if (!messageText.trim()) return;
+
+    const { error } = await supabase.from("announcements").insert({
+      workspace_id: WORKSPACE_ID,
+      user_id: user.id,
+      title: messageTitle.trim() || "پیام جدید",
+      message: messageText.trim(),
+      publish_date: todayISO(),
+    });
+
+    if (error) {
+      setNotice("ارسال پیام ناموفق بود: " + error.message);
+      return;
+    }
+
+    setMessageTitle("");
+    setMessageText("");
+    setNotice("پیام در فضای مشترک منتشر شد.");
+    loadWorkspaceData();
+  }
+
+  async function addTask(event) {
+    event.preventDefault();
+    if (!taskTitle.trim()) return;
+
+    const { error } = await supabase.from("tasks").insert({
+      workspace_id: WORKSPACE_ID,
+      user_id: user.id,
+      title: taskTitle.trim(),
+      due_date: taskDate || null,
+      completed: false,
+    });
+
+    if (error) {
+      setNotice("ثبت وظیفه ناموفق بود: " + error.message);
+      return;
+    }
+
+    setTaskTitle("");
+    setNotice("وظیفه اضافه شد.");
+    loadWorkspaceData();
+  }
+
+  async function toggleTask(task) {
+    const { error } = await supabase
+      .from("tasks")
+      .update({ completed: !task.completed })
+      .eq("id", task.id);
+
+    if (error) {
+      setNotice("تغییر وضعیت وظیفه ناموفق بود: " + error.message);
+      return;
+    }
+
+    setTasks((items) =>
+      items.map((item) =>
+        item.id === task.id ? { ...item, completed: !task.completed } : item
+      )
+    );
+  }
+
+  async function addProject(event) {
+    event.preventDefault();
+    if (!projectTitle.trim()) return;
+
+    const { error } = await supabase.from("projects").insert({
+      workspace_id: WORKSPACE_ID,
+      user_id: user.id,
+      title: projectTitle.trim(),
+      status: "active",
+      progress: 0,
+    });
+
+    if (error) {
+      setNotice("ثبت پروژه ناموفق بود: " + error.message);
+      return;
+    }
+
+    setProjectTitle("");
+    setNotice("پروژه جدید ساخته شد.");
+    loadWorkspaceData();
+  }
+
+  async function addCalendarEvent(event) {
+    event.preventDefault();
+    if (!eventTitle.trim()) return;
+
+    const { error } = await supabase.from("calendar_events").insert({
+      workspace_id: WORKSPACE_ID,
+      user_id: user.id,
+      title: eventTitle.trim(),
+      event_date: eventDate,
+      source_type: "manual",
+    });
+
+    if (error) {
+      setNotice("ثبت رویداد ناموفق بود: " + error.message);
+      return;
+    }
+
+    setEventTitle("");
+    setNotice("رویداد به تقویم اضافه شد.");
+    loadWorkspaceData();
+  }
+
+  async function saveStudySession() {
+    if (!subject.trim()) {
+      setNotice("ابتدا نام درس را وارد کن.");
+      return;
+    }
+
+    const duration = Math.max(1, Number(studyMinutes) || 25);
+
+    const { error } = await supabase.from("study_sessions").insert({
+      workspace_id: WORKSPACE_ID,
+      user_id: user.id,
+      duration_minutes: duration,
+      part_type: studyPart,
+      session_date: todayISO(),
+    });
+
+    if (error) {
+      setNotice("ثبت جلسه مطالعه ناموفق بود: " + error.message);
+      return;
+    }
+
+    setNotice("جلسه مطالعه ثبت شد.");
+    loadWorkspaceData();
+  }
+
+  function resetTimer() {
+    setTimerRunning(false);
+    setTimerSeconds(0);
+  }
+
+  const completedTasks = tasks.filter((task) => task.completed).length;
+  const totalStudyMinutes = studySessions.reduce(
+    (total, item) => total + (item.duration_minutes || 0),
+    0
+  );
+
+  const timerText = `${String(Math.floor(timerSeconds / 3600)).padStart(2, "0")}:${String(
+    Math.floor((timerSeconds % 3600) / 60)
+  ).padStart(2, "0")}:${String(timerSeconds % 60).padStart(2, "0")}`;
+
+  if (authLoading) {
+    return (
+      <div className="loading-screen" dir="rtl">
+        <div className="loading-mark">N</div>
+        <p>در حال آماده‌سازی فضای NIRA...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="login-screen" dir="rtl">
+        <div className="login-decoration decoration-one" />
+        <div className="login-decoration decoration-two" />
+
+        <form className="login-card" onSubmit={signIn}>
+          <div className="login-brand">
+            <div className="brand-mark">N</div>
+            <span>NIRA</span>
+          </div>
+
+          <div className="login-welcome">
+            <span className="eyebrow">YOUR SHARED SPACE</span>
+            <h1>به نیرا خوش آمدید</h1>
+            <p>فضای مشترک شما برای برنامه‌ریزی، رشد و ساختن روزهای بهتر.</p>
+          </div>
+
+          <label>
+            ایمیل
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="ایمیل حساب کاربری"
+              autoComplete="email"
+              required
+            />
+          </label>
+
+          <label>
+            رمز عبور
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="رمز عبور"
+              autoComplete="current-password"
+              required
+            />
+          </label>
+
+          {authError && <div className="error-message">{authError}</div>}
+
+          <button className="primary-button login-submit" disabled={authBusy}>
+            {authBusy ? "در حال ورود..." : "ورود به فضای نیرا"}
+          </button>
+
+          <div className="login-footer">
+            این فضا به‌صورت خصوصی برای اعضای NIRA ساخته شده است.
+          </div>
+        </form>
+      </div>
+    );
+  }
 
   return (
-    <div
-      className={`app ${dark ? "dark" : ""}`}
-      data-palette={palette}
-      dir="rtl"
-      style={{
-        "--accent": selectedPalette.color,
-        "--accent-soft": selectedPalette.soft
-      }}
-    >
-      <aside className="sidebar">
+    <div className={`app ${dark ? "dark" : ""} palette-${palette}`} dir="rtl">
+      {menuOpen && (
+        <button
+          className="mobile-backdrop"
+          aria-label="بستن منو"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
 
+      <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
         <div className="brand">
           <div className="brand-mark">N</div>
           <div>
             <strong>NIRA</strong>
-            <span>فضای کاری مشترک</span>
+            <span>فضای مشترک شما</span>
           </div>
+          <button
+            className="mobile-close"
+            onClick={() => setMenuOpen(false)}
+            aria-label="بستن"
+          >
+            ×
+          </button>
         </div>
 
-        <div className="workspace-label">
-          فضای دونفره شما
-        </div>
+        <div className="workspace-label">فضای کاری</div>
 
         <nav>
-          {navItems.map(([key, label, icon]) => (
+          {navigation.map(([key, title, icon]) => (
             <button
               key={key}
-              className={`nav-item ${active === key ? "active" : ""}`}
-              onClick={() => setActive(key)}
+              className={`nav-item ${page === key ? "active" : ""}`}
+              onClick={() => {
+                setPage(key);
+                setMenuOpen(false);
+              }}
             >
               <span className="nav-icon">{icon}</span>
-              <span>{label}</span>
+              {title}
             </button>
           ))}
         </nav>
 
         <div className="sidebar-bottom">
-
           <div className="member-row">
-            <div className="avatar avatar-one">
-              {profile.name.trim().charAt(0) || "ک"}
-            </div>
-
+            <div className="avatar">{(displayName || "ن")[0]}</div>
             <div>
-              <b>{profile.name || "کاربر اول"}</b>
-              <small>عضو فضای NIRA</small>
-            </div>
-
-            <i className="online-dot" />
-          </div>
-
-          <div className="member-row">
-            <div className="avatar avatar-two">+</div>
-            <div>
-              <b>کاربر دوم</b>
-              <small>دعوت پس از راه‌اندازی</small>
+              <b>{displayName || "عضو نیرا"}</b>
+              <small>عضو فضای مشترک</small>
             </div>
           </div>
-
-          <button
-            className="settings-button"
-            onClick={() => setActive("settings")}
-          >
-            ⚙ <span>تنظیمات</span>
+          <button className="settings-button" onClick={signOut}>
+            ↪ خروج از حساب
           </button>
-
         </div>
       </aside>
 
       <main className="main">
-
         <header className="topbar">
-          <div className="breadcrumb">
-            NIRA <span>/</span> {pageTitle}
+          <div className="topbar-right">
+            <button
+              className="menu-toggle"
+              onClick={() => setMenuOpen(true)}
+              aria-label="باز کردن منو"
+            >
+              ☰
+            </button>
+            <div className="breadcrumb">
+              NIRA <span>/</span> {pageTitle}
+            </div>
           </div>
 
           <div className="top-actions">
-            <span className="today">{today}</span>
-
+            <div className="clock-area">
+              <strong>{faTime(clock)}</strong>
+              <span>{faDate(clock)}</span>
+            </div>
             <button
               className="icon-button"
-              aria-label="تغییر تم"
               onClick={() => setDark(!dark)}
+              title="تغییر حالت نمایش"
             >
               {dark ? "☀" : "☾"}
             </button>
-
-            <button
-              className="avatar avatar-one top-avatar"
-              onClick={() => setActive("profile")}
-            >
-              {profile.name.trim().charAt(0) || "ک"}
-            </button>
+            <div className="avatar top-avatar">
+              {(displayName || "ن")[0]}
+            </div>
           </div>
         </header>
 
-        {/* داشبورد */}
-        {active === "overview" && (
-          <section className="content">
-
-            <div className="welcome-row">
-              <div>
-                <div className="eyebrow">داشبورد شما</div>
-                <h1>روزت بخیر <span>✦</span></h1>
-                <p>
-                  اینجا می‌تونی تصویر کلی برنامه‌ها و مسیر پیشرفتتون رو ببینی.
-                </p>
-              </div>
-
-              <button
-                className="primary-button"
-                onClick={() => setActive("planning")}
-              >
-                ＋ افزودن برنامه
-              </button>
+        <div className="content">
+          {notice && (
+            <div className="notice-bar">
+              <span>{notice}</span>
+              <button onClick={() => setNotice("")}>×</button>
             </div>
+          )}
 
-            {/* وضعیت اتصال دیتابیس */}
-            <section className="panel" style={{ marginBottom: 20 }}>
-              <div className="panel-heading">
+          {dbError && (
+            <div className="error-message database-error">
+              خطای دریافت اطلاعات: {dbError}
+            </div>
+          )}
+
+          {page === "overview" && (
+            <>
+              <section className="welcome-row">
                 <div>
-                  <h2>وضعیت دیتابیس NIRA</h2>
-                  <p>بررسی ارتباط سایت با پایگاه داده</p>
+                  <div className="eyebrow">YOUR SPACE, YOUR STORY</div>
+                  <h1>سلام، {displayName} <span>✦</span></h1>
+                  <p>امروز برای ساختن یک روز خوب آماده‌ای؟</p>
                 </div>
-
-                <span className="soft-badge">
-                  Supabase
-                </span>
-              </div>
-
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <i
-                  className={
-                    dbStatus === "اتصال موفق است"
-                      ? "online-dot"
-                      : "offline-dot"
-                  }
-                />
-
-                <b>{dbStatus}</b>
-              </div>
-
-              {dbMessage && (
-                <small
-                  style={{
-                    display: "block",
-                    marginTop: 10,
-                    opacity: 0.75
-                  }}
-                >
-                  {dbMessage}
-                </small>
-              )}
-            </section>
-
-            {/* وضعیت اعضا */}
-            <section className="presence-panel panel">
-
-              <div className="presence-user">
-                <div className="avatar avatar-one large-avatar">
-                  {profile.name.trim().charAt(0) || "ک"}
-                </div>
-
-                <div className="presence-copy">
-                  <b>{profile.name || "کاربر اول"}</b>
-                  <span>
-                    <i className="online-dot" />
-                    آنلاین · حال روحی: {profile.mood}
-                  </span>
-
-                  <small>
-                    {running
-                      ? `در حال درس خواندن · ${subject}، ${part}`
-                      : "در حال حاضر مشغول مطالعه نیست"}
-                  </small>
-                </div>
-
-                <button
-                  className="tiny-edit"
-                  onClick={() => setActive("profile")}
-                >
-                  ویرایش پروفایل
+                <button className="primary-button" onClick={loadWorkspaceData}>
+                  ↻ به‌روزرسانی
                 </button>
-              </div>
+              </section>
 
-              <div className="presence-divider" />
+              <section className="stats-grid">
+                <StatCard title="پروژه‌ها" value={projects.length} icon="▦" />
+                <StatCard title="وظایف انجام‌شده" value={completedTasks} icon="✓" />
+                <StatCard title="جلسات مطالعه" value={studySessions.length} icon="◷" />
+                <StatCard title="دقایق مطالعه" value={totalStudyMinutes} icon="⌁" />
+              </section>
 
-              <div className="presence-user other-user">
-                <div className="avatar avatar-two large-avatar">ن</div>
+              <section className="dashboard-grid">
+                <div className="panel">
+                  <div className="panel-heading">
+                    <div>
+                      <h2>پیام مشترک</h2>
+                      <p>چیزی برای گفتن یا ثبت کردن داری؟</p>
+                    </div>
+                  </div>
 
-                <div className="presence-copy">
-                  <b>کاربر دوم</b>
-                  <span>
-                    <i className="offline-dot" />
-                    آفلاین · حال روحی: ثبت نشده
-                  </span>
+                  <form className="stack-form" onSubmit={addAnnouncement}>
+                    <input
+                      value={messageTitle}
+                      onChange={(e) => setMessageTitle(e.target.value)}
+                      placeholder="عنوان پیام (اختیاری)"
+                    />
+                    <textarea
+                      value={messageText}
+                      onChange={(e) => setMessageText(e.target.value)}
+                      placeholder="پیامت رو اینجا بنویس..."
+                      rows="3"
+                      required
+                    />
+                    <button className="primary-button">انتشار پیام</button>
+                  </form>
 
-                  <small>
-                    آخرین وضعیت پس از اتصال حساب دوم نمایش داده می‌شود
+                  <div className="announcement-list">
+                    {announcements.slice(0, 5).map((item) => (
+                      <article className="announcement-item" key={item.id}>
+                        <b>{item.title || "پیام نیرا"}</b>
+                        <p>{item.message}</p>
+                        <small>{item.publish_date || ""}</small>
+                      </article>
+                    ))}
+                    {!announcements.length && (
+                      <EmptyState text="هنوز پیامی ثبت نشده است." />
+                    )}
+                  </div>
+                </div>
+
+                <div className="panel">
+                  <div className="panel-heading">
+                    <div>
+                      <h2>وظایف پیش رو</h2>
+                      <p>کارهایی که باید انجام بدی</p>
+                    </div>
+                    <button className="text-button" onClick={() => setPage("tasks")}>
+                      همه وظایف
+                    </button>
+                  </div>
+                  <TaskList tasks={tasks.slice(0, 5)} onToggle={toggleTask} />
+                </div>
+
+                <div className="panel">
+                  <div className="panel-heading">
+                    <div>
+                      <h2>تایمر مطالعه</h2>
+                      <p>زمان مطالعه‌ات رو ثبت کن</p>
+                    </div>
+                    <span className="soft-badge">تایمر آزاد</span>
+                  </div>
+                  <div className="timer-display">{timerText}</div>
+                  <div className="timer-fields">
+                    <label>
+                      نام درس
+                      <input
+                        value={subject}
+                        onChange={(e) => setSubject(e.target.value)}
+                        placeholder="مثلاً زیست‌شناسی"
+                      />
+                    </label>
+                    <label>
+                      نوع جلسه
+                      <select
+                        value={studyPart}
+                        onChange={(e) => setStudyPart(e.target.value)}
+                      >
+                        <option value="focus">مطالعه</option>
+                        <option value="break">استراحت</option>
+                        <option value="review">مرور</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="timer-actions">
+                    <button
+                      className="primary-button"
+                      onClick={() => setTimerRunning(!timerRunning)}
+                    >
+                      {timerRunning ? "توقف" : "شروع"}
+                    </button>
+                    <button className="secondary-button" onClick={resetTimer}>
+                      بازنشانی
+                    </button>
+                    <button className="secondary-button" onClick={saveStudySession}>
+                      ثبت جلسه
+                    </button>
+                  </div>
+                  <small className="helper-text">
+                    مدت جلسه را در بخش مطالعه مشخص کن. ثبت جلسه، اطلاعات را در فضای مشترک ذخیره می‌کند.
                   </small>
                 </div>
 
-                <span className="demo-label">
-                  نمایش آزمایشی
-                </span>
-              </div>
-
-            </section>
-
-            {/* آمار */}
-            <div className="stats-grid">
-              <Stat
-                label="پروژه‌های فعال"
-                value="۰۳"
-                hint="۲ پروژه مشترک"
-                icon="▦"
-              />
-
-              <Stat
-                label="کارهای باقی‌مانده"
-                value={String(tasks.filter(t => !t.done).length).padStart(2, "0")}
-                hint="برای امروز"
-                icon="☷"
-              />
-
-              <Stat
-                label="مطالعه امروز"
-                value={running ? formatTime(seconds) : "۰:۰۰"}
-                hint="زمان جلسه جاری"
-                icon="◷"
-              />
-
-              <Stat
-                label="اهداف در حال پیگیری"
-                value="۰۴"
-                hint="در بازه‌های مختلف"
-                icon="◎"
-              />
-            </div>
-
-            <div className="dashboard-grid">
-
-              {/* کارهای امروز */}
-              <section className="panel">
-                <div className="panel-heading">
-                  <div>
-                    <h2>کارهای امروز</h2>
-                    <p>قدم‌های کوچک، پیشرفت‌های بزرگ</p>
-                  </div>
-
-                  <button
-                    className="text-button"
-                    onClick={() => setActive("planning")}
-                  >
-                    مشاهده برنامه‌ها ←
-                  </button>
-                </div>
-
-                <div className="task-list">
-                  {tasks.map(task => (
-                    <button
-                      key={task.id}
-                      className={`task ${task.done ? "completed" : ""}`}
-                      onClick={() =>
-                        setTasks(old =>
-                          old.map(t =>
-                            t.id === task.id
-                              ? { ...t, done: !t.done }
-                              : t
-                          )
-                        )
-                      }
-                    >
-                      <span className="check">
-                        {task.done ? "✓" : ""}
-                      </span>
-
-                      <span className="task-copy">
-                        <b>{task.title}</b>
-                        <small>{task.meta}</small>
-                      </span>
-
-                      <span className="task-arrow">‹</span>
+                <div className="panel">
+                  <div className="panel-heading">
+                    <div>
+                      <h2>پروژه‌های فعال</h2>
+                      <p>مسیرهایی که با هم پیش می‌برید</p>
+                    </div>
+                    <button className="text-button" onClick={() => setPage("projects")}>
+                      مشاهده همه
                     </button>
-                  ))}
-                </div>
-
-                <div className="task-footer">
-                  {tasks.filter(t => t.done).length} از {tasks.length} کار انجام شده
+                  </div>
+                  <ProjectList projects={projects.slice(0, 5)} />
                 </div>
               </section>
+            </>
+          )}
 
-              {/* تایمر مطالعه */}
-              <section className="panel study-panel">
-                <div className="panel-heading">
-                  <div>
-                    <h2>تایمر مطالعه</h2>
-                    <p>جلسه مطالعه‌ات رو ثبت کن</p>
-                  </div>
-
-                  <span className="soft-badge">
-                    Study Tracker
-                  </span>
-                </div>
-
-                <div className="timer-display">
-                  {formatTime(seconds)}
-                </div>
-
-                <div className="timer-fields">
-                  <label>
-                    درس
-                    <select
-                      value={subject}
-                      onChange={e => setSubject(e.target.value)}
-                    >
-                      <option>زیست‌شناسی</option>
-                      <option>ریاضی</option>
-                      <option>فیزیک</option>
-                      <option>شیمی</option>
-                      <option>ادبیات</option>
-                      <option>زبان</option>
-                    </select>
-                  </label>
-
-                  <label>
-                    پارت
-                    <select
-                      value={part}
-                      onChange={e => setPart(e.target.value)}
-                    >
-                      <option>پارت اول</option>
-                      <option>پارت دوم</option>
-                      <option>پارت سوم</option>
-                      <option>عنوان اختصاصی</option>
-                    </select>
-                  </label>
-                </div>
-
-                <label className="topic-label">
-                  مبحث (اختیاری)
+          {page === "projects" && (
+            <PageSection title="پروژه‌ها" description="پروژه‌های فضای مشترک NIRA">
+              <div className="panel">
+                <form className="inline-form" onSubmit={addProject}>
                   <input
-                    value={topic}
-                    onChange={e => setTopic(e.target.value)}
-                    placeholder="مثلاً فصل ژنتیک"
+                    value={projectTitle}
+                    onChange={(e) => setProjectTitle(e.target.value)}
+                    placeholder="نام پروژه جدید"
+                    required
                   />
-                </label>
+                  <button className="primary-button">افزودن پروژه</button>
+                </form>
+                <ProjectList projects={projects} />
+                {!projects.length && <EmptyState text="هنوز پروژه‌ای ثبت نشده است." />}
+              </div>
+            </PageSection>
+          )}
 
-                <div className="timer-actions">
-                  <button
-                    className="primary-button"
-                    onClick={() => setRunning(!running)}
-                  >
-                    {running ? "توقف موقت" : "شروع مطالعه"}
-                  </button>
+          {page === "tasks" && (
+            <PageSection title="وظایف" description="کارهای روزانه و برنامه‌های مشترک">
+              <div className="panel">
+                <form className="inline-form" onSubmit={addTask}>
+                  <input
+                    value={taskTitle}
+                    onChange={(e) => setTaskTitle(e.target.value)}
+                    placeholder="عنوان وظیفه"
+                    required
+                  />
+                  <input
+                    type="date"
+                    value={taskDate}
+                    onChange={(e) => setTaskDate(e.target.value)}
+                  />
+                  <button className="primary-button">افزودن</button>
+                </form>
+                <TaskList tasks={tasks} onToggle={toggleTask} />
+                {!tasks.length && <EmptyState text="هنوز وظیفه‌ای ثبت نشده است." />}
+              </div>
+            </PageSection>
+          )}
 
-                  <button
-                    className="secondary-button"
-                    onClick={() => {
-                      setRunning(false);
-                      setSeconds(0);
-                    }}
-                  >
-                    پایان / صفر کردن
-                  </button>
-                </div>
-
-                <small className="helper-text">
-                  تایمر فعلاً در همین مرورگر کار می‌کند؛ ثبت دائمی جلسه‌ها
-                  در مرحله بعدی فعال می‌شود.
-                </small>
-              </section>
-
-              {/* پروژه‌ها */}
-              <section className="panel">
-                <div className="panel-heading">
-                  <div>
-                    <h2>پروژه‌های در جریان</h2>
-                    <p>نمایی از کارهایی که دنبال می‌کنید</p>
-                  </div>
-
-                  <button
-                    className="text-button"
-                    onClick={() => setActive("projects")}
-                  >
-                    همه پروژه‌ها ←
-                  </button>
-                </div>
-
-                <div className="project-list">
-                  {projects.map(p => (
-                    <div className="project-item" key={p.name}>
-                      <div className="project-top">
-                        <div>
-                          <b>{p.name}</b>
-                          <small>{p.detail}</small>
-                        </div>
-
-                        <span className="soft-badge">
-                          {p.tag}
-                        </span>
-                      </div>
-
-                      <div className="progress-track">
-                        <span style={{ width: `${p.progress}%` }} />
-                      </div>
-
-                      <div className="progress-label">
-                        <span>پیشرفت</span>
-                        <b>{p.progress}٪</b>
+          {page === "calendar" && (
+            <PageSection title="تقویم نیرا" description="رویدادهای فضای مشترک">
+              <div className="panel">
+                <form className="inline-form" onSubmit={addCalendarEvent}>
+                  <input
+                    value={eventTitle}
+                    onChange={(e) => setEventTitle(e.target.value)}
+                    placeholder="عنوان رویداد"
+                    required
+                  />
+                  <input
+                    type="date"
+                    value={eventDate}
+                    onChange={(e) => setEventDate(e.target.value)}
+                    required
+                  />
+                  <button className="primary-button">ثبت رویداد</button>
+                </form>
+                <div className="event-list">
+                  {events.map((event) => (
+                    <div className="event-item" key={event.id}>
+                      <div className="event-date">{event.event_date}</div>
+                      <div>
+                        <b>{event.title}</b>
+                        <small>{event.description || "رویداد فضای مشترک"}</small>
                       </div>
                     </div>
                   ))}
+                  {!events.length && <EmptyState text="هنوز رویدادی در تقویم نیست." />}
                 </div>
-              </section>
+              </div>
+            </PageSection>
+          )}
 
-              {/* دسترسی سریع */}
-              <section className="panel">
-                <div className="panel-heading">
+          {page === "study" && (
+            <PageSection title="مطالعه و درس" description="گزارش جلسات مطالعه">
+              <div className="panel">
+                <div className="inline-form">
+                  <input
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    placeholder="نام درس"
+                  />
+                  <input
+                    type="number"
+                    min="1"
+                    value={studyMinutes}
+                    onChange={(e) => setStudyMinutes(e.target.value)}
+                    placeholder="مدت به دقیقه"
+                  />
+                  <select
+                    value={studyPart}
+                    onChange={(e) => setStudyPart(e.target.value)}
+                  >
+                    <option value="focus">مطالعه</option>
+                    <option value="break">استراحت</option>
+                    <option value="review">مرور</option>
+                  </select>
+                  <button className="primary-button" onClick={saveStudySession}>
+                    ثبت جلسه
+                  </button>
+                </div>
+                <div className="session-list">
+                  {studySessions.map((item) => (
+                    <div className="event-item" key={item.id}>
+                      <div className="event-date">{item.duration_minutes} دقیقه</div>
+                      <div>
+                        <b>{item.subject || "جلسه مطالعه"}</b>
+                        <small>{item.session_date || item.created_at}</small>
+                      </div>
+                    </div>
+                  ))}
+                  {!studySessions.length && <EmptyState text="هنوز جلسه‌ای ثبت نشده است." />}
+                </div>
+              </div>
+            </PageSection>
+          )}
+
+          {page === "profile" && (
+            <PageSection title="پروفایل من" description="اطلاعات حساب کاربری">
+              <div className="panel profile-panel">
+                <div className="profile-heading">
+                  <div className="avatar profile-avatar">
+                    {(displayName || "ن")[0]}
+                  </div>
                   <div>
-                    <h2>دسترسی سریع</h2>
-                    <p>برای شروع یک کار تازه</p>
+                    <h2>{displayName}</h2>
+                    <p>{user.email}</p>
                   </div>
                 </div>
-
-                <div className="quick-grid">
-                  <Quick
-                    label="پروژه جدید"
-                    icon="＋"
-                    onClick={() => setActive("projects")}
-                  />
-
-                  <Quick
-                    label="ثبت هزینه"
-                    icon="↗"
-                    onClick={() => setActive("finance")}
-                  />
-
-                  <Quick
-                    label="ثبت عادت"
-                    icon="✳"
-                    onClick={() => setActive("habits")}
-                  />
-
-                  <Quick
-                    label="یادداشت جدید"
-                    icon="✎"
-                    onClick={() => setActive("notes")}
-                  />
-                </div>
-              </section>
-
-            </div>
-          </section>
-        )}
-
-        {/* پروفایل */}
-        {active === "profile" && (
-          <section className="content">
-
-            <div className="section-title">
-              <div className="eyebrow">حساب کاربری</div>
-              <h1>پروفایل من</h1>
-              <p>اطلاعات نمایشی و حال‌وهوای امروزت را مدیریت کن.</p>
-            </div>
-
-            <div className="panel profile-panel">
-
-              <div className="profile-heading">
-                <div className="avatar avatar-one profile-avatar">
-                  {profile.name.trim().charAt(0) || "ک"}
-                </div>
-
-                <div>
-                  <h2>{profile.name || "نام کاربر"}</h2>
-                  <p>عضو فضای مشترک NIRA</p>
-                </div>
-              </div>
-
-              <div className="form-grid">
-
-                <label>
-                  نام نمایشی
-                  <input
-                    value={profile.name}
-                    onChange={e => updateProfile("name", e.target.value)}
-                    placeholder="نامی که نمایش داده می‌شود"
-                  />
-                </label>
-
-                <label>
-                  سن
-                  <input
-                    type="number"
-                    min="1"
-                    max="120"
-                    value={profile.age}
-                    onChange={e => updateProfile("age", e.target.value)}
-                    placeholder="اختیاری"
-                  />
-                </label>
-
-                <label>
-                  قد (سانتی‌متر)
-                  <input
-                    type="number"
-                    min="1"
-                    max="300"
-                    value={profile.height}
-                    onChange={e => updateProfile("height", e.target.value)}
-                    placeholder="اختیاری"
-                  />
-                </label>
-
-                <label>
-                  وزن (کیلوگرم)
-                  <input
-                    type="number"
-                    min="1"
-                    max="500"
-                    value={profile.weight}
-                    onChange={e => updateProfile("weight", e.target.value)}
-                    placeholder="اختیاری"
-                  />
-                </label>
-
-                <label className="full-field">
-                  حال روحی امروز
-                  <select
-                    value={profile.mood}
-                    onChange={e => updateProfile("mood", e.target.value)}
-                  >
-                    {moods.map(m => (
-                      <option key={m}>{m}</option>
-                    ))}
-                  </select>
-                </label>
-
-              </div>
-
-              <div className="privacy-note">
-                اطلاعات سن، قد و وزن اختیاری‌اند. قبل از انتشار نسخه آنلاین،
-                تعیین می‌کنیم هر فیلد فقط برای خودت باشد یا با کاربر دوم
-                به اشتراک گذاشته شود.
-              </div>
-
-              <button
-                className="primary-button save-button"
-                onClick={() => {
-                  setSavedProfile(true);
-                  window.setTimeout(() => setSavedProfile(false), 2500);
-                }}
-              >
-                ذخیره تغییرات
-              </button>
-
-              {savedProfile && (
-                <span className="saved-message">
-                  تغییرات فعلاً در همین صفحه اعمال شد؛
-                  ذخیره دائمی بعد از پیاده‌سازی پروفایل فعال می‌شود.
-                </span>
-              )}
-
-            </div>
-          </section>
-        )}
-
-        {/* تنظیمات */}
-        {active === "settings" && (
-          <section className="content">
-
-            <div className="section-title">
-              <div className="eyebrow">شخصی‌سازی</div>
-              <h1>تنظیمات ظاهر</h1>
-              <p>تم و پالت رنگی موردعلاقه‌ات را انتخاب کن.</p>
-            </div>
-
-            <div className="panel palette-panel">
-              <h2>پالت رنگی NIRA</h2>
-
-              <p className="muted">
-                هر پالت رنگ تأکیدی و پس‌زمینه‌های ملایم خودش را دارد.
-              </p>
-
-              <div className="palette-grid">
-                {palettes.map(p => (
-                  <button
-                    key={p.id}
-                    className={`palette-option ${palette === p.id ? "chosen" : ""}`}
-                    onClick={() => setPalette(p.id)}
-                  >
-                    <span
-                      className="palette-swatch"
-                      style={{ background: p.color }}
+                <form className="stack-form" onSubmit={saveProfile}>
+                  <label>
+                    نام نمایشی
+                    <input
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      placeholder="نامی که نمایش داده می‌شود"
                     />
-
-                    <span>
-                      <b>{p.name}</b>
-                      <small>
-                        {p.id === palette ? "انتخاب شده" : "انتخاب پالت"}
-                      </small>
-                    </span>
-
-                    {palette === p.id && <strong>✓</strong>}
-                  </button>
-                ))}
+                  </label>
+                  <button className="primary-button">ذخیره پروفایل</button>
+                </form>
               </div>
+            </PageSection>
+          )}
 
-              <div className="theme-row">
-                <div>
-                  <b>حالت نمایش</b>
-                  <small>روشن یا تاریک</small>
+          {page === "settings" && (
+            <PageSection title="تنظیمات" description="ظاهر و تجربه کاربری نیرا">
+              <div className="panel settings-panel">
+                <h2>انتخاب رنگ</h2>
+                <div className="palette-grid">
+                  {[
+                    ["sage", "سبز مریم‌گلی", "#829b87"],
+                    ["lavender", "یاسی", "#8d82bb"],
+                    ["ocean", "آبی اقیانوسی", "#5b91a2"],
+                    ["rose", "صورتی ملایم", "#c17f91"],
+                    ["sand", "شنی", "#b89b72"],
+                  ].map(([key, title, color]) => (
+                    <button
+                      key={key}
+                      className={`palette-option ${palette === key ? "chosen" : ""}`}
+                      onClick={() => setPalette(key)}
+                    >
+                      <span className="palette-swatch" style={{ background: color }} />
+                      <b>{title}</b>
+                    </button>
+                  ))}
                 </div>
-
-                <button
-                  className="secondary-button"
-                  onClick={() => setDark(!dark)}
-                >
-                  {dark ? "فعال‌کردن تم روشن" : "فعال‌کردن تم تاریک"}
-                </button>
+                <div className="theme-row">
+                  <div>
+                    <b>حالت تاریک</b>
+                    <small>تغییر ظاهر روشن و تاریک</small>
+                  </div>
+                  <button
+                    className="secondary-button"
+                    onClick={() => setDark(!dark)}
+                  >
+                    {dark ? "فعال" : "غیرفعال"}
+                  </button>
+                </div>
               </div>
-            </div>
-          </section>
-        )}
+            </PageSection>
+          )}
 
-        {/* سایر بخش‌ها */}
-        {!["overview", "profile", "settings"].includes(active) && (
-          <section className="content empty-state">
-
-            <div className="empty-icon">
-              {navItems.find(([key]) => key === active)?.[2] || "✦"}
-            </div>
-
-            <div className="eyebrow">NIRA Workspace</div>
-
-            <h1>{pageTitle}</h1>
-
-            <p>
-              بخش «{pageTitle}» در نقشه ساخت NIRA قرار دارد
-              و در مرحله بعدی پیاده‌سازی می‌شود.
-            </p>
-
-            <button
-              className="secondary-button"
-              onClick={() => setActive("overview")}
+          {["finance", "habits", "journal", "notes"].includes(page) && (
+            <PageSection
+              title={pageTitle}
+              description="این بخش در مرحله بعد به امکانات کامل و ذخیره‌سازی متصل می‌شود."
             >
-              بازگشت به داشبورد
-            </button>
+              <div className="panel">
+                <EmptyState text="زیرساخت این بخش در حال آماده‌سازی است." />
+              </div>
+            </PageSection>
+          )}
 
-          </section>
-        )}
+          {loading && <div className="loading-inline">در حال دریافت اطلاعات...</div>}
+        </div>
 
-        <footer className="footer">
-          NIRA <span>·</span> فضای خصوصی برنامه‌ریزی و مدیریت زندگی
-        </footer>
-
+        <footer className="footer">NIRA <span>•</span> فضای مشترک شما</footer>
       </main>
     </div>
   );
 }
 
-function Stat({ label, value, hint, icon }) {
+function StatCard({ title, value, icon }) {
   return (
     <div className="stat-card">
       <div className="stat-top">
-        <span>{label}</span>
+        <span>{title}</span>
         <i>{icon}</i>
       </div>
-
       <strong>{value}</strong>
-      <small>{hint}</small>
     </div>
   );
 }
 
-function Quick({ label, icon, onClick }) {
+function PageSection({ title, description, children }) {
   return (
-    <button className="quick-action" onClick={onClick}>
-      <span>{icon}</span>
-      <b>{label}</b>
-    </button>
+    <>
+      <div className="section-title">
+        <h1>{title}</h1>
+        <p>{description}</p>
+      </div>
+      {children}
+    </>
   );
+}
+
+function TaskList({ tasks, onToggle }) {
+  return (
+    <div className="task-list">
+      {tasks.map((task) => (
+        <button
+          key={task.id}
+          className={`task ${task.completed ? "completed" : ""}`}
+          onClick={() => onToggle(task)}
+        >
+          <span className="check">{task.completed ? "✓" : ""}</span>
+          <span className="task-copy">
+            <b>{task.title}</b>
+            <small>{task.due_date || "بدون تاریخ"}</small>
+          </span>
+          <span className="task-arrow">‹</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ProjectList({ projects }) {
+  return (
+    <div className="project-list">
+      {projects.map((project) => (
+        <div className="project-item" key={project.id}>
+          <div className="project-top">
+            <b>{project.title}</b>
+            <span className="soft-badge">{project.status || "فعال"}</span>
+          </div>
+          <p>{project.description || "بدون توضیحات"}</p>
+          <div className="progress-track">
+            <span style={{ width: `${Math.min(100, Math.max(0, project.progress || 0))}%` }} />
+          </div>
+          <small>{project.progress || 0}% پیشرفت</small>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function EmptyState({ text }) {
+  return <div className="empty-state"><p>{text}</p></div>;
 }
 
 export default App;
