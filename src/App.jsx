@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "./lib/supabase";
 import "./App.css";
@@ -136,8 +137,11 @@ export default function App() {
       if (memberResult.error) throw memberResult.error;
       const memberRows = memberResult.data || [];
       setMembers(memberRows);
-      const myMembership = memberRows.find((m) => m.user_id === uid);
-      const admin = myMembership?.role === "admin";
+      const normalizedUid = String(uid).trim().toLowerCase();
+      const myMembership = memberRows.find((m) =>
+        String(m.user_id || "").trim().toLowerCase() === normalizedUid
+      );
+      const admin = String(myMembership?.role || "").trim().toLowerCase() === "admin";
       setIsAdmin(admin);
       const otherMember = memberRows.find((m) => m.role !== "admin");
       setCycleUserId(otherMember?.user_id || null);
