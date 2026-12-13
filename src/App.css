@@ -328,3 +328,76 @@ input[type="range"]{accent-color:var(--text)}
 .login-page.dark{--page:#111311;--surface:#1c1e1c;--surface-soft:#242724;--text:#f0f1f0;--muted:#a0a5a0;--border:#343834;--accent-soft:#303330;--shadow:0 4px 18px rgba(0,0,0,.18);background:var(--page);color:var(--text);color-scheme:dark}
 .login-page.dark .login-brand{background:#f0f1f0;color:#171b19}
 .login-page.dark .primary-button{background:#f0f1f0;color:#171b19;border-color:#f0f1f0}
+/* Desktop sidebar position */
+@media(min-width:761px){
+.app{direction:rtl;flex-direction:row}
+.app>.sidebar{order:0}
+.app>.main{order:1;min-width:0}
+}
+/* Mobile bottom navigation */
+@media(max-width:760px){
+.app>.sidebar{
+position:fixed!important;
+top:auto!important;
+right:auto!important;
+left:50%!important;
+bottom:calc(12px + env(safe-area-inset-bottom))!important;
+transform:translateX(-50%)!important;
+width:min(420px,calc(100% - 28px))!important;
+min-width:0!important;
+max-width:420px!important;
+height:66px!important;
+min-height:66px!important;
+box-sizing:border-box;
+display:flex!important;
+align-items:center!important;
+justify-content:center!important;
+padding:7px 10px!important;
+border:1px solid var(--border)!important;
+border-radius:24px!important;
+background:var(--surface)!important;
+box-shadow:0 10px 30px rgba(0,0,0,.12)!important;
+z-index:1000!important;
+overflow:hidden;
+}
+.app>.sidebar .brand,
+.app>.sidebar>.logout-button{display:none!important}
+.app>.sidebar nav{
+display:grid!important;
+grid-template-columns:repeat(6,minmax(0,1fr))!important;
+align-items:center!important;
+justify-items:center!important;
+gap:4px!important;
+width:100%!important;
+height:100%!important;
+margin:0!important;
+padding:0!important;
+}
+.app>.sidebar nav button{
+display:flex!important;
+flex-direction:column!important;
+align-items:center!important;
+justify-content:center!important;
+width:100%!important;
+min-width:0!important;
+height:50px!important;
+margin:0!important;
+padding:0!important;
+gap:0!important;
+border-radius:17px!important;
+}
+.app>.sidebar nav button .nav-label{display:none!important}
+.app>.sidebar nav button .nav-icon{
+display:flex!important;
+align-items:center!important;
+justify-content:center!important;
+font-size:23px!important;
+line-height:1!important;
+}
+.app>.main{padding-bottom:calc(105px + env(safe-area-inset-bottom))!important}
+}
+/* Respect NIRA theme, not the phone's system theme */
+html[data-nira-theme="light"]{color-scheme:light!important}
+html[data-nira-theme="dark"]{color-scheme:dark!important}
+.app:not(.dark){color-scheme:light!important}
+.app.dark{color-scheme:dark!important}
