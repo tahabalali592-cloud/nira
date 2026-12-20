@@ -136,7 +136,6 @@ export default function ChatPanel(props){
   const [cacheReady,setCacheReady]=useState(false);
   const [replyingTo,setReplyingTo]=useState(null);
   const [partnerPresence,setPartnerPresence]=useState(null);
-  const [chatTheme,setChatTheme]=useState(()=>localStorage.getItem(`nira-chat-theme:${currentUserId}`)==="dark"?"dark":"light");
   const [menuOpen,setMenuOpen]=useState(false);
   const [messageMenu,setMessageMenu]=useState(null);
   const [editing,setEditing]=useState(null);
@@ -311,7 +310,6 @@ export default function ChatPanel(props){
     if(navigator.onLine)await syncOne(message);
   },[draft,currentUserId,workspaceId,updateMessages,syncOne,replyingTo]);
 
-  const changeTheme=theme=>{setChatTheme(theme);localStorage.setItem(`nira-chat-theme:${currentUserId}`,theme)};
   const editMessage=async message=>{const value=editDraft.trim();if(!value||!message.id)return;const {data,error}=await supabase.from("chat_messages").update({body:value,edited_at:new Date().toISOString()}).eq("id",message.id).eq("sender_id",currentUserId).select("*").single();if(error){setLastError("ویرایش پیام انجام نشد: "+error.message);return;}updateMessages(current=>current.map(m=>m.id===message.id?{...m,...data}:m));setEditing(null);setEditDraft("");setMessageMenu(null)};
   const deleteMessage=async(message,mode)=>{if(!message.id)return;if(mode==="all"){const {data,error}=await supabase.from("chat_messages").update({deleted_for_everyone_at:new Date().toISOString()}).eq("id",message.id).eq("sender_id",currentUserId).select("*").single();if(error){setLastError("حذف برای همه انجام نشد: "+error.message);return;}updateMessages(current=>current.map(m=>m.id===message.id?{...m,...data}:m));}else{const {error}=await supabase.from("chat_message_deletions").insert({message_id:message.id,user_id:currentUserId,workspace_id:workspaceId});if(error&&error.code!=="23505"){setLastError("حذف پیام فقط برای شما انجام نشد: "+error.message);return;}setHiddenIds(current=>[...current,message.id]);}setMessageMenu(null)};
   const uploadMedia=async(file,type)=>{if(!file||!navigator.onLine){setLastError("برای ارسال فایل باید اتصال اینترنت برقرار باشد.");return;}if(file.size>50*1024*1024){setLastError("حجم فایل نباید بیشتر از ۵۰ مگابایت باشد.");return;}setUploading(true);try{const ext=(file.name.split(".").pop()||type).replace(/[^a-zA-Z0-9]/g,"");const path=`${workspaceId}/${currentUserId}/${makeClientId()}.${ext}`;const {error:uploadError}=await supabase.storage.from("nira-chat-media").upload(path,file,{contentType:file.type||undefined,upsert:false});if(uploadError)throw uploadError;const clientId=makeClientId();const payload={workspace_id:workspaceId,sender_id:currentUserId,client_id:clientId,body:null,message_type:type,media_path:path,media_mime:file.type,media_name:file.name,media_size:file.size};const {data,error}=await supabase.from("chat_messages").insert(payload).select("*").single();if(error)throw error;updateMessages(current=>mergeMessages(current,[{...data,delivery_status:"sent"}]));setLastError("");}catch(error){setLastError("ارسال فایل ناموفق بود: "+(error.message||"خطای نامشخص"));}finally{setUploading(false);}};
@@ -342,7 +340,7 @@ export default function ChatPanel(props){
   const partnerOnline=!!partnerPresence?.last_seen_at&&(presenceNow-new Date(partnerPresence.last_seen_at).getTime()<90000);
   const partnerStatus=partnerOnline?"آنلاین":formatLastSeen(partnerPresence?.last_seen_at);
   const connectionText=!online?"اینترنت شما قطع است · تاریخچه ذخیره‌شده":realtimeConnected?"گفتگو متصل است":"در حال اتصال…";
-  return <section className={`nira-chat ${chatTheme==="dark"?"chat-dark":"chat-light"}`} aria-label="گفتگوی خصوصی NIRA">
+  return <section className="nira-chat" aria-label="گفتگوی خصوصی NIRA">
     <header className="nira-chat-header">
       <div className="nira-chat-person">
         <div className="nira-chat-avatar" aria-hidden="true">{String(otherName||"م").trim().charAt(0)||"م"}</div>
@@ -353,7 +351,7 @@ export default function ChatPanel(props){
       </div>
       <div className="nira-chat-header-actions">
         <button type="button" className="nira-chat-icon-button" aria-label="اطلاعات گفتگو" title="اطلاعات گفتگو" onClick={()=>setNotice("گفتگوی خصوصی دو نفره NIRA") }><Icon name="message"/></button>
-        <div className="nira-chat-menu-wrap"><button type="button" className="nira-chat-icon-button" aria-label="گزینه‌های گفتگو" title="گزینه‌های گفتگو" onClick={()=>setMenuOpen(v=>!v)}><Icon name="more"/></button>{menuOpen&&<div className="nira-chat-menu"><strong>گزینه‌های گفتگو</strong><button onClick={()=>{changeTheme("light");setMenuOpen(false)}}>☀️ تم سفید</button><button onClick={()=>{changeTheme("dark");setMenuOpen(false)}}>🌙 تم مشکی</button><button className="nira-chat-menu-home" onClick={()=>{setMenuOpen(false);props.onBackToMenu?.()}}>⌂ منو</button></div>}</div>
+        <div className="nira-chat-menu-wrap"><button type="button" className="nira-chat-icon-button" aria-label="گزینه‌های گفتگو" title="گزینه‌های گفتگو" onClick={()=>setMenuOpen(v=>!v)}><Icon name="more"/></button>{menuOpen&&<div className="nira-chat-menu"><strong>گزینه‌های گفتگو</strong><button className="nira-chat-menu-home" onClick={()=>{setMenuOpen(false);props.onBackToMenu?.()}}>⌂ منو</button></div>}</div>
       </div>
     </header>
 
